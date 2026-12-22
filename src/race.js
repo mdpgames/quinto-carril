@@ -1,11 +1,13 @@
 // Una carrera en curso: reloj de pasos fijos, toques, rivales y dibujo.
-import { DIAL, HZ, Replay, Sim, dialZone, packInputs, rivalScale, speedAt } from './sim.js';
+import { DIAL, HZ, KIND, LW, Replay, Sim, crashes, dialZone, gapOf, near, packInputs, rivalScale, speedAt, touches, xOf } from './sim.js';
 import { View } from './view.js';
 import { buzz, engineAt, engineOff, engineOn, fx } from './audio.js';
 import { save } from './store.js';
 import { drive } from './bot.js';
 
 export const debug = { god: false, boxes: false, auto: false, green: false, speed: 1 };
+
+const START_BACK = 150;
 
 export class Race {
   // opt: { track, car, rival:{name,car,inputs}|null, live, steps, onHud, onStep, onEnd, onTick }
@@ -94,7 +96,8 @@ export class Race {
       const before = this.count;
       this.count -= dt;
       const n = Math.ceil(this.count);
-      if (n !== this.said && n <= 3) { this.said = n; this.onCount?.(Math.max(0, n)); fx(n > 0 ? 'cuenta' : 'ya'); }
+      if (n !== this.said && n <= 3) { this.said = n; this.onCount?.(Math.max(0, n)); fx(n > 0 ? 'cuenta' : 'ya'); if (n <= 0) this.launch(); }
+      if (this.count < 3 && Math.random() < dt * 22) this.view.dust(-46, Math.random() < 0.5 ? -16 : 16, 1);
       if (before > 0 && this.count <= 0) this.acc = -this.count;
     } else if (!this.frozen) this.acc += dt * debug.speed;
     let guard = 0;
@@ -116,6 +119,7 @@ export class Race {
       for (const a of acts) this.inputs.push([sim.tick, a]);
       sim.step(acts);
       this.events();
+      this.passing();
       this.checkStep();
     } else {
       // después de la meta el auto sigue de largo
@@ -153,22 +157,56 @@ export class Race {
     this.onStep?.({ ...st, dir: this.frozen.dir, times: Math.abs(st.lane - this.sim.lane) });
   }
 
+  launch() {
+    const { view } = this;
+    view.kick('largada');
+    for (const e of [-16, 16]) view.dust(-46, e, 9);
+    this.grip = 22;
+    fx('largada');
+    buzz(40);
+  }
+  // Respuesta al pasar cerca o rozar. Solo mira la carrera, no la cambia.
+  passing() {
+    const { sim, prev, view } = this;
+    if (sim.air || sim.done) return;
+    for (const o of near(this.track, sim.s)) {
+      if (sim.hits.has(o) || o.kind === 'aceite' || o.kind === 'rampa' || (o.from != null && sim.s < o.from)) continue;
+      const d = o.s - sim.s;
+      const g = gapOf(o, d);
+      const dx = xOf(o, d) - sim.x;
+      const dir = dx > 0 ? 1 : -1;
+      if (Math.abs(dx) < LW * 1.25 && g <= 0 !== gapOf(o, o.s - prev.s) <= 0) {
+        view.gust(sim.s, sim.x, dir);
+        if (KIND[o.kind].k) view.rocks.set(o, { t: view.time, dir });
+        fx('pasa', { dir, big: KIND[o.kind].l > 180 });
+      }
+      if (sim.safe <= sim.tick && touches(o, sim.s, sim.x) && !crashes(o, sim.s, sim.x)) {
+        view.scrape(sim.s, sim.x + dir * 22, dir);
+        if (this.scraped !== o) { this.scraped = o; fx('roce'); buzz(15); view.shake = Math.max(view.shake, 0.35); }
+      }
+    }
+  }
+
   events() {
     const { sim, view } = this;
     for (const e of sim.ev) {
-      if (e.t === 'choque') { view.shake = 1; view.burst(sim.s + 40, sim.x, 'choque', 26); view.burst(sim.s + 45, sim.x, 'humo', 0); fx('choque'); buzz([60, 30, 60]); }
-      else if (e.t === 'moneda') { view.burst(sim.s, sim.x, 'moneda', 5); fx('moneda'); }
-      else if (e.t === 'turbo') { view.burst(sim.s - 40, sim.x, 'turbo', 12); fx('turbo'); buzz(20); }
-      else if (e.t === 'justo') { view.pop('justo', sim.x); view.burst(sim.s, sim.x, 'justo', 10); fx('justo'); }
+      if (e.t === 'choque') { view.shake = 1; view.kick('choque'); view.ring(sim.s + 40, sim.x, '#fff', 120); view.burst(sim.s + 40, sim.x, 'choque', 26); view.burst(sim.s + 45, sim.x, 'humo', 0); fx('choque'); buzz([60, 30, 60]); }
+      else if (e.t === 'moneda') { view.burst(sim.s, sim.x, 'moneda', 7); this.run = sim.tick - (this.coinAt ?? -99) < 50 ? Math.min(7, this.run + 1) : 0; this.coinAt = sim.tick; fx('moneda', this.run); }
+      else if (e.t === 'turbo') { view.burst(sim.s - 40, sim.x, 'turbo', 18); view.kick('turbo'); view.ring(sim.s, sim.x, '#ffcf33'); fx('turbo'); buzz(20); }
+      else if (e.t === 'justo') { view.pop('justo', sim.x); view.kick('turbo'); view.ring(sim.s, sim.x, '#5fe3ff', 100); view.burst(sim.s, sim.x, 'justo', 10); fx('justo'); }
       else if (e.t === 'dial-abre') { fx('curva'); buzz(30); }
-      else if (e.t === 'dial') { fx(e.zone); if (e.zone === 'verde') view.burst(sim.s, sim.x, 'verde', 24); if (e.zone === 'rojo') { view.shake = 0.6; buzz(80); } }
-      else if (e.t === 'aterriza') { view.shake = 0.45; view.burst(sim.s - 20, sim.x, 'humo', 10); fx('aterriza'); }
+      else if (e.t === 'dial') { fx(e.zone); if (e.zone === 'verde') { view.burst(sim.s, sim.x, 'verde', 30); view.kick('turbo'); view.ring(sim.s, sim.x, '#27c95a', 220); } if (e.zone === 'rojo') { view.shake = 0.6; buzz(80); } }
+      else if (e.t === 'aterriza') { view.shake = 0.6; view.kick('cae'); view.ring(sim.s, sim.x, '#e8eaf0', 110); view.burst(sim.s - 20, sim.x, 'humo', 10); fx('aterriza'); }
       else if (e.t === 'meta') { fx('meta'); view.burst(sim.s + 60, 0, 'verde', 40); }
-      else fx(e.t);
+      else {
+        if (e.t === 'carril') { view.kick('carril', e.a ? 1 : -1); if (!sim.air) { for (const w of [-16, 16]) view.dust(sim.s - 44, sim.x + w, 2); this.grip = sim.tick + 7; } }
+        fx(e.t);
+      }
     }
     sim.ev.length = 0;
     // marcas de goma: curva mal tomada, choque o aceite
     if ((sim.hold > sim.tick || (sim.mult < 0.7 && sim.multEnd > sim.tick)) && !sim.air) view.skids.push({ s: this.prev.s, x: this.prev.x, s2: sim.s, x2: sim.x, a: 0.5 });
+    if (this.grip > sim.tick && !sim.air) view.skids.push({ s: this.prev.s - 30, x: this.prev.x, s2: sim.s - 30, x2: sim.x, a: 0.28 });
     if (sim.mult < 0.7 && sim.tick % 4 === 0) view.burst(sim.s - 40, sim.x, 'humo', 2);
     // avisos de ambulancia
     for (const o of this.track.obs) if (o.kind === 'ambulancia' && !o.said?.has(this) && o.s > sim.s && o.s - sim.s < 1300) { (o.said ||= new WeakSet()).add(this); fx('aviso'); }
@@ -188,12 +226,17 @@ export class Race {
     const spot = (rx) => {
       const f = rivalScale(this.track, s, this.rs, rx);
       this.scale = this.scale == null ? f : this.scale + (f - this.scale) * Math.min(1, dt * 9);
-      return s + (this.rs - s) * this.scale;
+      // En la largada el rival sale un poco más atrás y en 1 segundo llega a su lugar real.
+      const go = this.count > 0 ? 0 : Math.min(1, (sim.tick + t) / HZ);
+      return s + (this.rs - s) * this.scale - START_BACK * (1 - go * go * (3 - 2 * go));
     };
+    // Encima del jugador se desvanece, para que siempre se sepa cuál es el auto propio.
+    const apart = (g) => { const d = Math.max(Math.abs(g.s - s) / 115, Math.abs(g.x - x) / 62); g.alpha *= Math.max(0, Math.min(1, (d - 0.3) / 0.7)); };
     if (ghost) { const g = ghost.run.sim; this.rs = ghost.ps + (g.s - ghost.ps) * t; const gx = ghost.px + (g.x - ghost.px) * t; ghosts.push({ s: spot(gx), x: gx, car: ghost.car, alpha: g.safe > g.tick && Math.floor(g.tick / 5) % 2 ? 0.25 : 0.6, air: g.air ? 0.7 : 0, name: ghost.name }); }
     if (net) { this.rs = (net.ps || 0) + (net.vs - (net.ps || 0)) * t; ghosts.push({ s: spot(net.vx), x: net.vx, car: this.live.car, alpha: 0.85, air: net.air ? 0.7 : 0, name: this.live.name }); }
+    ghosts.forEach(apart);
     view.draw({ sim, s, x, tilt: this.tilt, ghosts, car: this.car, boxes: debug.boxes, alpha: t }, dt);
-    engineAt(sim.v / this.track.base, sim.mult > 1.1);
+    engineAt(this.count > 0 ? (this.count < 3 ? 0.12 + 0.2 * (1 - (this.count % 1)) : 0.08) : sim.v / this.track.base, sim.mult > 1.1);
     this.onHud?.({ s, rs: this.rs, len: this.track.len, ms: sim.done ? sim.ms : Math.max(0, ((sim.tick + t) * 1000) / HZ), gap: this.rs == null ? null : (s - this.rs) / speedAt(this.track, s), coins: sim.coins.size });
   }
   pause(on) { if (this.live) return; this.paused = on; this.last = performance.now(); if (on) engineOff(); else engineOn(); }

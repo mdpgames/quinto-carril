@@ -55,7 +55,16 @@ function hiss({ t = 0.3, v = 0.2, f = 1200, to = f, at = 0, type = 'bandpass', b
 const FX = {
   tocar: () => tone(420, { to: 620, t: 0.07, v: 0.07, type: 'triangle' }),
   carril: () => hiss({ t: 0.12, v: 0.07, f: 1800, to: 700 }),
-  moneda: () => { tone(988, { t: 0.07, v: 0.06 }); tone(1319, { t: 0.16, v: 0.06, at: 0.06 }); },
+  // las monedas seguidas suben de tono
+  moneda: (n = 0) => { const k = 2 ** (n / 12); tone(988 * k, { t: 0.07, v: 0.06 }); tone(1319 * k, { t: 0.16, v: 0.06, at: 0.06 }); },
+  largada: () => { hiss({ t: 0.7, v: 0.2, f: 2600, to: 1300 }); tone(90, { to: 210, t: 0.5, v: 0.12, type: 'sawtooth' }); },
+  suelta: () => hiss({ t: 0.22, v: 0.1, f: 5200, to: 2200 }),
+  roce: () => { hiss({ t: 0.16, v: 0.24, f: 4200, to: 2600 }); tone(1900, { to: 900, t: 0.1, v: 0.03, type: 'sawtooth' }); },
+  pasa: ({ dir = 0, big } = {}) => {
+    let bus = master;
+    if (ctx.createStereoPanner) { bus = ctx.createStereoPanner(); bus.pan.value = dir * 0.7; bus.connect(master); }
+    hiss({ t: big ? 0.42 : 0.24, v: big ? 0.3 : 0.2, f: big ? 900 : 1500, to: big ? 220 : 420, bus });
+  },
   choque: () => { hiss({ t: 0.45, v: 0.5, f: 900, to: 120, type: 'lowpass' }); tone(150, { to: 40, t: 0.35, v: 0.3, type: 'sawtooth' }); },
   turbo: () => { hiss({ t: 0.6, v: 0.22, f: 500, to: 3200 }); tone(180, { to: 720, t: 0.4, v: 0.08, type: 'sawtooth' }); },
   justo: () => { hiss({ t: 0.25, v: 0.16, f: 3000, to: 900 }); tone(660, { to: 1320, t: 0.14, v: 0.07, type: 'triangle' }); },
@@ -73,7 +82,7 @@ const FX = {
   compra: () => [660, 880, 1320].forEach((f, i) => tone(f, { t: 0.15, v: 0.08, at: i * 0.07 })),
   no: () => tone(200, { to: 150, t: 0.18, v: 0.1 }),
 };
-export function fx(name) { if (ctx && save.opt.sound && ctx.state === 'running') FX[name]?.(); }
+export function fx(name, arg) { if (ctx && save.opt.sound && ctx.state === 'running') FX[name]?.(arg); }
 export function buzz(p) { if (save.opt.vibrate) navigator.vibrate?.(p); }
 
 export function engineOn() {
@@ -92,18 +101,38 @@ export function engineOn() {
   q.connect(g).connect(master);
   o.start();
   o2.start();
-  engine = { o, o2, q, g };
+  // viento: ruido que sube con la velocidad
+  const w = ctx.createBufferSource();
+  const wq = ctx.createBiquadFilter();
+  const wg = ctx.createGain();
+  w.buffer = noise;
+  w.loop = true;
+  wq.type = 'bandpass';
+  wq.Q.value = 0.6;
+  wg.gain.value = 0;
+  w.connect(wq).connect(wg).connect(master);
+  w.start();
+  engine = { o, o2, q, g, w, wq, wg, turbo: false };
 }
 export function engineAt(p, turbo) {
   if (!engine) return;
-  const f = 42 + p * 58 + (turbo ? 22 : 0);
+  // 4 marchas: el motor sube, cambia y vuelve a subir hasta la velocidad de crucero
+  const at = [0, 0.3, 0.58, 0.85];
+  const i = p < 0.3 ? 0 : p < 0.58 ? 1 : p < 0.85 ? 2 : 3;
+  const f = 50 + i * 9 + ((p - at[i]) / 0.3) * 40 + (turbo ? 22 : 0);
+  engine.wg.gain.setTargetAtTime(Math.min(0.13, 0.055 * p * p) + (turbo ? 0.05 : 0), ctx.currentTime, 0.12);
+  engine.wq.frequency.setTargetAtTime(350 + p * p * 650 + (turbo ? 600 : 0), ctx.currentTime, 0.12);
+  if (engine.turbo && !turbo) fx('suelta');
+  engine.turbo = turbo;
   engine.o.frequency.setTargetAtTime(f, ctx.currentTime, 0.06);
   engine.o2.frequency.setTargetAtTime(f / 2, ctx.currentTime, 0.06);
   engine.q.frequency.setTargetAtTime(300 + p * 380 + (turbo ? 500 : 0), ctx.currentTime, 0.08);
 }
 export function engineOff() {
   if (!engine) return;
-  const { o, o2, g } = engine;
+  const { o, o2, g, w, wg } = engine;
+  wg.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
+  w.stop(ctx.currentTime + 0.5);
   g.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
   o.stop(ctx.currentTime + 0.5);
   o2.stop(ctx.currentTime + 0.5);

@@ -2,6 +2,26 @@
 
 Lo más nuevo va arriba. [V] verificado, [M] citado de memoria, sin verificar.
 
+## 22/12/2026 · Juice y sensación de velocidad, sin acelerar la carrera (pedido de Lutte)
+
+**¿Cuánto juice?** Con 3.018 jugadores, tanto nada como el exceso bajaron la experiencia, la motivación y el rendimiento frente a los niveles medio y alto. Kao, *The effects of juiciness in an action RPG*, 2020 [V, resumen] https://dblp.uni-trier.de/rec/journals/entcom/Kao20.html → cada efecto responde a algo que pasó y dura menos de medio segundo. Los más fuertes quedan para turbo, curva verde y choque.
+
+**¿Qué da velocidad?**
+- Abrir el campo de visión sube la velocidad percibida. Estudio en juegos de carreras 3D, 2017 [V, resumen] https://eudl.eu/doi/10.1007/978-3-319-55834-9_14 → la cámara se abre al acelerar, más con el turbo, y se cierra al frenar. Acá la vista es desde arriba: se deduce del estudio, no lo prueba.
+- El desenfoque de movimiento no mejoró la experiencia. Disney Research, 2013 [V, resumen] https://studios.disneyresearch.com/2013/11/06/simulated-motion-blur-does-not-improve-player-experience-in-racing-game/ → no se usa.
+- Lo que está junto a la pista comunica velocidad (Larish y Flach, 1990, ya citado) → postes en el borde y un primer plano que pasa casi al doble que el piso.
+- Con menos sonido se subestima la velocidad. Horswill y Plooy, 2008 [M; visto citado en] https://pmc.ncbi.nlm.nih.gov/articles/PMC4848465 → viento que sube con la velocidad, motor con 4 marchas y un soplido al pasar cada vehículo, del lado en que está.
+
+**¿Y a quien le molesta?** La guía pide poder bajar el movimiento de cámara. Xbox Accessibility Guideline 117 [V, resumen] https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117 → "Menos movimiento" apaga zoom, inclinación, temblor, viento y primer plano. El destello del choque es chico y no cubre la pantalla.
+
+**Decisión propia, sin fuente:** cuáles efectos y sus medidas. El motor no cambia: mismos tiempos y récords.
+
+## 22/12/2026 · Neón realista y sombra separada del auto propio (pedido de Lutte)
+
+- El neón real va escondido bajo el auto y proyecta un halo de color sobre el pavimento. *Underglow*, Wikipedia [V, resumen de búsqueda, M la fecha] https://en.wikipedia.org/wiki/Underglow → se dibuja como luz sumada al piso, debajo del auto, fuerte junto a los costados y difusa hacia afuera. Ya no marca el borde.
+- Jugadores de Circuit Superstars y Assetto Corsa piden que la sombra sea más transparente cuando está cerca, porque distrae [V, resumen de búsqueda, M las fechas] https://steamcommunity.com/app/1097130/discussions/0/3124911622551642956 y https://steamcommunity.com/app/244210/discussions/0/666825525303649418 → encima del auto propio se desvanece, con su nombre. Son opiniones de foro, no un estudio.
+- En la largada el rival se dibuja un poco más atrás y llega a su lugar real en 1 segundo. Solo cambia el dibujo, no el tiempo. **Idea de Lutte.**
+
 ## 22/12/2026 · Sensación de velocidad, roces y lugar de la sombra (pedido de Lutte)
 
 **¿Por qué el centro de la pista parece más lento?**

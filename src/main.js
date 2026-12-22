@@ -1,7 +1,7 @@
 // Pantallas y flujo del juego.
 import { RULES, packInputs, timeOf, unpackInputs } from './sim.js';
 import { LEVELS, dayTrack, levelTrack, starsFor, today, trackOf, tutorialTrack } from './tracks.js';
-import { PARTS, SHOP, CH, CW, art, loadArt, makeCar, sprite } from './cars.js';
+import { PARTS, SHOP, CH, CW, GH, GW, art, loadArt, makeCar, makeGlow, sprite } from './cars.js';
 import { addTime, cleanCar, cleanName, dayTable, lastDays, learn, persist, remember, save, trimDays, wipe } from './store.js';
 import { Race, debug } from './race.js';
 import { drive } from './bot.js';
@@ -36,11 +36,16 @@ const iconBtn = (name, label, fn, cls = '') => btn(`round ${cls}`, name, null, f
 const clock = (ms) => { const m = Math.floor(ms / 60000); return `${m}:${((ms % 60000) / 1000).toFixed(2).padStart(5, '0').replace('.', ',')}`; };
 const coin = () => h('img', { class: 'coin', src: 'arte/objetos/moneda.webp', alt: 'Monedas' });
 function carPic(car, cls = '') {
-  // la miniatura recorta el margen que ocupa el neón
+  // la miniatura recorta el margen y va sin neón
   const [mx, my] = cls === 'mini' ? [28, 26] : [0, 0];
   const c = h('canvas', { width: CW - mx * 2, height: CH - my * 2, class: `car ${cls}` });
   c.getContext('2d').drawImage(makeCar(car), -mx, -my);
-  return c;
+  if (cls === 'mini') return c;
+  c.className = '';
+  const light = makeGlow(car);
+  const g = light && h('canvas', { width: GW, height: GH, class: 'light' });
+  g?.getContext('2d').drawImage(light, 0, 0);
+  return h('div', { class: `car ${cls}` }, g, c);
 }
 let toastTimer;
 function toast(text) { const t = $('#toast'); t.textContent = text; t.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2600); }

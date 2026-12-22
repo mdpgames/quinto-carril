@@ -1,4 +1,4 @@
-// Imágenes y armado de autos: carrocería blanca + color + vinilo + alerón + neón.
+// Imágenes y armado de autos: carrocería blanca + color + vinilo + alerón. El neón va aparte, porque ilumina el piso.
 import { KIND } from './sim.js';
 
 export const SHOP = {
@@ -82,11 +82,11 @@ function tint(img, w, h, colorAt) {
 }
 
 const made = new Map();
-// Devuelve un canvas de 200 x 330 con el auto centrado (largo 260). Con ese margen entra el neón.
+// Devuelve un canvas de 200 x 330 con el auto centrado (largo 260).
 export const CW = 200;
 export const CH = 330;
 export function makeCar(car) {
-  const key = PARTS.map((p) => car[p]).join();
+  const key = PARTS.filter((p) => p !== 'neon').map((p) => car[p]).join();
   if (made.has(key)) return made.get(key);
   const out = canvas(CW, CH);
   const img = art[`autos/${car.body}`];
@@ -112,14 +112,6 @@ export function makeCar(car) {
   const body = tint(img, w, h, paint);
   const x0 = (CW - w) / 2;
   const y0 = (CH - h) / 2;
-  const glow = SHOP.neon[car.neon][2];
-  if (glow) {
-    g.save();
-    g.shadowColor = glow;
-    g.shadowBlur = 26;
-    for (let i = 0; i < 4; i++) g.drawImage(body, x0, y0);
-    g.restore();
-  }
   g.drawImage(body, x0, y0);
   if (car.wing) {
     const wi = art[`alerones/${car.wing - 1}`];
@@ -139,6 +131,39 @@ export function makeCar(car) {
   }
   made.set(key, out);
   if (made.size > 90) made.delete(made.keys().next().value);
+  return out;
+}
+// Neón: tubos escondidos bajo el auto que tiñen el piso. Solo se ve la luz: fuerte junto a la carrocería
+// y cada vez más tenue hacia afuera. Se dibuja debajo del auto, sumando luz a lo que haya.
+export const GW = 460;
+export const GH = 580;
+const glows = new Map();
+export function makeGlow(car) {
+  const color = SHOP.neon[car.neon]?.[2];
+  const img = art[`autos/${car.body}`];
+  if (!color || !img?.naturalWidth) return null;
+  const key = `${car.body},${car.neon}`;
+  if (glows.has(key)) return glows.get(key);
+  const out = canvas(GW, GH);
+  const g = out.getContext('2d');
+  const w = (img.naturalWidth / img.naturalHeight) * 260;
+  const [r, gr, b] = rgb(color);
+  const mix = (k) => [r, gr, b].map((v) => Math.round(v + (255 - v) * k)).join();
+  g.globalCompositeOperation = 'lighter';
+  // la figura se dibuja fuera del lienzo y solo cae adentro su resplandor
+  const light = (c, blur, x, y, ww, hh, rad) => {
+    g.shadowColor = c;
+    g.shadowBlur = blur;
+    g.shadowOffsetX = 2000;
+    g.fillStyle = '#000';
+    g.beginPath();
+    g.roundRect(GW / 2 + x - ww / 2 - 2000, GH / 2 + y - hh / 2, ww, hh, rad);
+    g.fill();
+  };
+  for (let i = 0; i < 2; i++) light(`rgba(${mix(0)},.8)`, 135, 0, 0, w + 34, 268, 60);
+  light(`rgba(${mix(0)},.4)`, 75, 0, 0, w + 10, 250, 50);
+  for (const e of [-1, 1]) light(`rgba(${mix(0.3)},.55)`, 54, e * (w / 2 - 8), 6, 26, 120, 13);
+  glows.set(key, out);
   return out;
 }
 // Largo visible en la pista, en unidades del motor.

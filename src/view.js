@@ -1,7 +1,7 @@
 // Dibujo de la carrera. La cámara va pegada al auto y gira con el camino, así la pista siempre sale hacia arriba.
 import { CAR, DIAL, GRAZE, HZ, KIND, LW, busBrakes, dialStart, exists, gapOf, laneX, needle, taxiBlinks, xOf } from './sim.js';
 import { STEP } from './tracks.js';
-import { CAR_SCALE, CH, CW, art, canvas, makeCar, sizeOf, sprite } from './cars.js';
+import { CAR_SCALE, CH, CW, GH, GW, art, canvas, makeCar, makeGlow, sizeOf, sprite } from './cars.js';
 import { save } from './store.js';
 
 const VIEW_W = 640;
@@ -28,6 +28,8 @@ export class View {
     this.time = 0;
     this.skids = [];
     this.pops = [];
+    // juice: solo dibujo, nunca toca el motor
+    Object.assign(this, { roll: 0, rollV: 0, sq: 0, sqV: 0, lift: 0, punch: 0, heat: 0, flash: 0, trail: [], rings: [], rocks: new Map() });
     const tile = art[`suelo/${track.biome}`];
     this.ground = tile?.naturalWidth ? this.g.createPattern(mirrorTile(tile), 'repeat') : null;
     this.grain = this.g.createPattern(grainTile(), 'repeat');
@@ -70,32 +72,43 @@ export class View {
     const T = this.time;
     const calm = save.opt.calm;
     const fast = sim.v > track.base * 1.17 && !sim.done;
-    this.zoom += ((fast && !calm ? 0.94 : 1) - this.zoom) * Math.min(1, dt * 4);
+    const pace = sim.v / track.base;
+    const boost = sim.mult > 1.1 && !sim.done ? 1 : 0;
+    this.juice(dt, pace, boost, calm);
+    // cuanto más rápido, más abierta la cámara y más adelante el auto
+    this.zoom += ((calm ? 1 : 1.1 - 0.1 * Math.min(pace, 1.4) - boost * 0.05) - this.zoom) * Math.min(1, dt * (boost ? 7 : 3.5));
+    const zoom = this.zoom * (1 + this.punch * 0.08);
+    const carY = this.carY + this.lift;
     this.shake = Math.max(0, this.shake - dt * 2.4);
-    const sh = calm ? 0 : this.shake * this.shake * 16;
+    const sh = calm ? 0 : this.shake * this.shake * 16 + this.heat * 1.8;
     const cam = this.at(s);
     g.setTransform(this.k, 0, 0, this.k, 0, 0);
     g.fillStyle = look.ground;
     g.fillRect(0, 0, VIEW_W, this.h);
     g.save();
-    g.translate(VIEW_W / 2 + (Math.random() - 0.5) * sh, this.h - this.carY + (Math.random() - 0.5) * sh);
-    g.scale(this.zoom, this.zoom);
-    g.rotate(-cam.a);
+    g.translate(VIEW_W / 2 + (Math.random() - 0.5) * sh, this.h - carY + (Math.random() - 0.5) * sh);
+    g.scale(zoom, zoom);
+    g.rotate(this.roll - cam.a);
     g.translate(-cam.x, -cam.y);
 
     const R = this.h * 1.15 + 200;
     if (this.ground) { g.fillStyle = this.ground; g.fillRect(cam.x - R, cam.y - R, R * 2, R * 2); }
-    const s0 = s - this.carY / this.zoom - 120;
-    const s1 = s + (this.h - this.carY) / this.zoom + 260;
+    const s0 = s - carY / zoom - 120;
+    const s1 = s + (this.h - carY) / zoom + 260;
     this.road(s0, s1, cam, R);
     this.marks(st, s0, s1);
     if (!calm && !sim.done && sim.v > track.base * 0.3) this.wind(s, s0, s1, sim.v / track.base);
     this.decor(s0, s1);
+    this.ringsDraw(dt);
+    if (!sim.air) this.ribbon(s, st.x, pace);
     this.things(st, s0, s1);
     this.particles(dt);
+    this.lamps(s0, s1);
+    if (!calm) this.nearby(s, s0, s1);
     g.restore();
     if (track.biome === 'noche') this.night(st);
-    if (fast && !calm) this.streaks(T);
+    if (!calm) this.edges(T, fast);
+    this.spark(st);
     this.warnings(st, T);
     if (sim.dial) this.dial(sim, T, st.alpha);
     this.popups(dt);
@@ -176,12 +189,12 @@ export class View {
   wind(s, s0, s1, fast) {
     const { g } = this;
     const range = this.h * 1.2 + 500; // fijo, para que el zoom no las haga saltar
-    g.strokeStyle = `rgba(255,255,255,${Math.min(0.34, 0.2 * fast * fast)})`;
+    g.strokeStyle = `rgba(255,255,255,${Math.min(0.4, 0.24 * fast * fast)})`;
     g.lineWidth = 3;
     g.beginPath();
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 14 + Math.round(this.heat * 14); i++) {
       const p = (((rand(i + 80) * range - s * (0.7 + rand(i + 20) * 0.5) - s0) % range) + range) % range + s0 - 100;
-      this.seg(p, p + 90 * fast, (rand(i + 140) - 0.5) * (HALF * 2 - 40));
+      this.seg(p, p + 120 * fast * fast, (rand(i + 140) - 0.5) * (HALF * 2 - 40));
     }
     g.stroke();
   }
@@ -270,6 +283,8 @@ export class View {
         if (t > 1.4 && !heavy) continue;
       }
       if (o.kind === 'moto' && o.to != null) turn += (xOf(o, d - 12) - x) * 0.03;
+      const rock = this.rocks.get(o);
+      if (rock) { const q = this.time - rock.t; if (q > 0.8) this.rocks.delete(o); else { const e = Math.exp(-q * 5); turn += Math.sin(q * 20) * 0.07 * e * rock.dir; ox += Math.sin(q * 12) * 5 * e * rock.dir; } }
       if (o.kind === 'taxi') turn += (xOf(o, d - 20) - x) * 0.014;
       this.put(oy, x + ox, () => {
         if (KIND[o.kind].k !== 0 || o.kind === 'valla') { g.fillStyle = 'rgba(0,0,0,.3)'; round(g, -w / 2 + 7, -h / 2 + 9, w, h, 12); g.fill(); }
@@ -283,15 +298,15 @@ export class View {
       }, turn);
       if (st.boxes && !hit) this.put(y, x, () => { g.strokeStyle = '#0ff'; g.lineWidth = 2; g.strokeRect(-KIND[o.kind].w / 2, -KIND[o.kind].l / 2, KIND[o.kind].w, KIND[o.kind].l); });
     }
-    for (const gh of st.ghosts) if (gh.s > s0 && gh.s < s1) this.car(gh.s, gh.x, gh.car, { alpha: gh.alpha, air: gh.air, tilt: gh.tilt, tag: gh.name });
+    for (const gh of st.ghosts) if (gh.alpha > 0.02 && gh.s > s0 && gh.s < s1) this.car(gh.s, gh.x, gh.car, { alpha: gh.alpha, air: gh.air, tilt: gh.tilt, tag: gh.name });
     const blinkOut = sim.safe > sim.tick && Math.floor(sim.tick / 5) % 2;
     const total = sim.air - sim.airFrom;
     const air = sim.air ? Math.sin(Math.PI * Math.min(1, (s - sim.airFrom) / total)) : 0;
-    this.car(s, st.x, st.car, { alpha: blinkOut ? 0.45 : 1, air, tilt: st.tilt, fire: sim.mult > 1.1 && !sim.done, me: true });
+    this.car(s, st.x, st.car, { alpha: blinkOut ? 0.45 : 1, air, tilt: st.tilt, fire: sim.mult > 1.1 && !sim.done, sq: this.sq, me: true });
     if (st.boxes) this.put(s, st.x, () => { g.strokeStyle = '#ff0'; g.lineWidth = 2; g.strokeRect(-CAR.w / 2 + GRAZE.side, -CAR.l / 2 + GRAZE.front, CAR.w - GRAZE.side * 2, CAR.l - GRAZE.front - GRAZE.back); });
   }
 
-  car(s, x, car, { alpha = 1, air = 0, tilt = 0, fire, me, tag }) {
+  car(s, x, car, { alpha = 1, air = 0, tilt = 0, fire, me, tag, sq = 0 }) {
     const { g } = this;
     const body = makeCar(car);
     const w = CW * CAR_SCALE;
@@ -302,10 +317,19 @@ export class View {
       g.fillStyle = '#000';
       round(g, -24 + 6 + air * 46, -50 + 8 + air * 60, 48, 100, 14);
       g.fill();
+      const glow = makeGlow(car);
+      if (glow) {
+        // la luz queda en el piso: en el aire se agranda y se apaga un poco
+        const f = CAR_SCALE * (1 + air * 0.5);
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = alpha * (this.track.biome === 'noche' ? 1 : 0.9) * (1 - air * 0.45);
+        g.drawImage(glow, (-GW / 2) * f, (-GH / 2) * f, GW * f, GH * f);
+        g.globalCompositeOperation = 'source-over';
+      }
       g.globalAlpha = alpha;
-      g.scale(k, k);
+      g.scale(k * (1 - sq * 0.7), k * (1 + sq));
       if (fire) for (const e of [-10, 10]) {
-        const l = 26 + Math.random() * 26;
+        const l = 34 + Math.random() * 34;
         const f = g.createLinearGradient(0, 46, 0, 50 + l);
         f.addColorStop(0, '#fff7c2'); f.addColorStop(0.35, '#ffb020'); f.addColorStop(1, 'rgba(255,60,0,0)');
         g.fillStyle = f;
@@ -320,7 +344,7 @@ export class View {
         round(g, -30, -56, 60, 112, 18);
         g.stroke();
         g.setLineDash([]);
-        if (tag) { g.globalAlpha = 1; g.font = '600 17px Oswald, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(10,14,28,.85)'; g.fillStyle = '#d9f8ff'; g.strokeText(tag, 0, 78); g.fillText(tag, 0, 78); }
+        if (tag) { g.globalAlpha = Math.min(1, alpha * 1.6); g.font = '600 17px Oswald, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = 'rgba(10,14,28,.85)'; g.fillStyle = '#d9f8ff'; g.strokeText(tag, 0, 78); g.fillText(tag, 0, 78); }
       }
       g.globalAlpha = 1;
     }, tilt);
@@ -329,7 +353,7 @@ export class View {
   night(st) {
     const { g } = this;
     const cx = VIEW_W / 2 + st.x * this.zoom;
-    const cy = this.h - this.carY;
+    const cy = this.h - this.carY - this.lift;
     if (!this.dark || this.dark.height !== Math.ceil(this.h / 4)) this.dark = canvas(VIEW_W / 4, Math.ceil(this.h / 4));
     const d = this.dark.getContext('2d');
     d.setTransform(0.25, 0, 0, 0.25, 0, 0);
@@ -352,6 +376,133 @@ export class View {
     g.drawImage(this.dark, 0, 0, VIEW_W, this.h);
   }
 
+  // Resortes de la cámara y del auto.
+  juice(dt, pace, boost, calm) {
+    const h = Math.min(dt, 1 / 30);
+    this.rollV += (-this.roll * 190 - this.rollV * 17) * h;
+    this.roll = calm ? 0 : this.roll + this.rollV * h;
+    this.sqV += (-this.sq * 260 - this.sqV * 15) * h;
+    this.sq = Math.max(-0.2, Math.min(0.2, this.sq + this.sqV * h));
+    this.heat += (boost - this.heat) * Math.min(1, dt * 6);
+    this.lift += ((calm ? 0 : boost * 34 - Math.max(0, 0.7 - pace) * 40) - this.lift) * Math.min(1, dt * 5);
+    this.punch = calm ? 0 : this.punch * Math.max(0, 1 - dt * 7);
+    this.flash = Math.max(0, this.flash - dt * 6);
+  }
+  kick(what, dir = 0) {
+    if (what === 'carril') { this.rollV += dir * 0.3; this.sqV += 0.9; }
+    else if (what === 'turbo') { this.sqV += 3; this.punch = -0.5; }
+    else if (what === 'choque') { this.sqV -= 4; this.rollV += (Math.random() < 0.5 ? -1 : 1) * 0.8; this.punch = 1; this.flash = 1; }
+    else if (what === 'cae') this.sqV -= 3.4;
+    else if (what === 'largada') { this.sqV += 3.4; this.punch = 0.7; }
+  }
+  ring(s, x, c, size = 150) { this.rings.push({ s, x, c, size, t: 0 }); }
+  ringsDraw(dt) {
+    const { g } = this;
+    this.rings = this.rings.filter((r) => (r.t += dt) < 0.45);
+    for (const r of this.rings) this.put(r.s, r.x, () => {
+      const q = r.t / 0.45;
+      g.globalAlpha = (1 - q) * 0.8;
+      g.strokeStyle = r.c;
+      g.lineWidth = 14 * (1 - q) + 2;
+      g.beginPath();
+      g.arc(0, 0, 30 + r.size * (1 - (1 - q) * (1 - q)), 0, 7);
+      g.stroke();
+      g.globalAlpha = 1;
+    });
+  }
+  // Estela de las luces traseras: dibuja el recorrido y se alarga con la velocidad.
+  ribbon(s, x, pace) {
+    const { g, trail } = this;
+    const last = trail[trail.length - 1];
+    if (last && s < last.s) trail.length = 0;
+    if (!last || s - last.s > 9) trail.push({ s, x });
+    const long = 60 + 130 * pace * pace + this.heat * 130;
+    while (trail.length && s - trail[0].s > long) trail.shift();
+    if (trail.length < 2 || pace < 0.3) return;
+    const col = this.heat > 0.4 ? '255,150,40' : '255,52,44';
+    g.lineWidth = 5 + this.heat * 3;
+    for (let i = 1; i <= trail.length; i++) {
+      const a = trail[i - 1];
+      const b = trail[i] || { s, x };
+      g.strokeStyle = `rgba(${col},${(1 - (s - a.s) / long) * 0.6})`;
+      g.beginPath();
+      for (const e of [-15, 15]) { const p = this.at(a.s - 44, a.x + e); const q = this.at(b.s - 44, b.x + e); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
+      g.stroke();
+    }
+  }
+  // Postes pegados a la pista: lo cercano es lo que más comunica velocidad.
+  lamps(s0, s1) {
+    const { g } = this;
+    const noche = this.track.biome === 'noche';
+    for (let n = Math.floor(s0 / 330); n * 330 < s1; n++) {
+      const e = n % 2 ? 1 : -1;
+      this.put(n * 330 + 160, e * (HALF + 27), () => {
+        g.fillStyle = 'rgba(0,0,0,.28)';
+        g.fillRect(e > 0 ? -34 : -10, 12, 44, 6);
+        if (noche) blink(g, -e * 32, 0, 'rgba(255,214,120,.8)', 70);
+        g.fillStyle = '#23283a';
+        g.fillRect(e > 0 ? -34 : 0, -4, 34, 8);
+        g.beginPath(); g.arc(0, 0, 9, 0, 7); g.fill();
+        g.fillStyle = noche ? '#fff2c0' : '#dfe5f2';
+        round(g, -e * 34 - 8, -10, 16, 20, 5);
+        g.fill();
+      });
+    }
+  }
+  // Primer plano en los márgenes, más cerca de la cámara: pasa casi al doble que el piso.
+  nearby(s, s0, s1) {
+    const { g } = this;
+    const gap = 560;
+    const slip = s * 0.85;
+    for (let n = Math.floor((s0 + slip) / gap); n * gap - slip < s1 + 200; n++) for (const e of [-1, 1]) {
+      const r = rand(n * 3 + e);
+      if (r > 0.72) continue;
+      this.put(n * gap - slip + r * 260, e * (HALF + 84 + r * 24), () => {
+        g.scale(1, 3.4);
+        const f = g.createRadialGradient(0, 0, 8, 0, 0, 52);
+        f.addColorStop(0, 'rgba(12,16,30,.5)');
+        f.addColorStop(0.55, 'rgba(12,16,30,.34)');
+        f.addColorStop(1, 'rgba(12,16,30,0)');
+        g.fillStyle = f;
+        g.fillRect(-52, -52, 104, 104);
+      });
+    }
+  }
+  edges(T, fast) {
+    const { g, heat } = this;
+    if (heat > 0.02) for (const e of [0, 1]) {
+      const f = g.createLinearGradient(e ? VIEW_W : 0, 0, e ? VIEW_W - 130 : 130, 0);
+      f.addColorStop(0, `rgba(255,150,40,${heat * 0.42})`);
+      f.addColorStop(1, 'rgba(255,150,40,0)');
+      g.fillStyle = f;
+      g.fillRect(e ? VIEW_W - 130 : 0, 0, 130, this.h);
+    }
+    if (fast) this.streaks(T);
+  }
+  // Destello del choque: chico y sobre el auto, no en toda la pantalla.
+  spark(st) {
+    if (!this.flash) return;
+    const { g } = this;
+    const x = VIEW_W / 2 + st.x * this.zoom;
+    const y = this.h - this.carY - this.lift - 40;
+    const f = g.createRadialGradient(x, y, 5, x, y, 120);
+    f.addColorStop(0, `rgba(255,250,220,${this.flash * 0.9})`);
+    f.addColorStop(1, 'rgba(255,200,80,0)');
+    g.fillStyle = f;
+    g.fillRect(x - 120, y - 120, 240, 240);
+  }
+  // Polvo de las ruedas: suave y corto, para no tapar la pista.
+  dust(s, x, n = 3) {
+    for (let i = 0; i < n; i++) this.parts.push({ s, x: x + (Math.random() - 0.5) * 14, vx: (Math.random() - 0.5) * 90, vs: Math.random() * 60, t: 0, life: 0.3 + Math.random() * 0.3, r: 8 + Math.random() * 9, soft: 0.32, c: '#dfe3ec' });
+  }
+  // Aire que se corta al pasar pegado a otro vehículo.
+  gust(s, x, dir) {
+    for (let i = 0; i < 5; i++) this.parts.push({ s: s + 40 - i * 26, x: x + dir * (36 + Math.random() * 16), vx: -dir * 20, vs: 120, t: 0, life: 0.2 + Math.random() * 0.12, r: 2.5, l: 60 + Math.random() * 60, c: '#eaf6ff' });
+  }
+  scrape(s, x, dir) {
+    for (let i = 0; i < 4; i++) this.parts.push({ s: s + (Math.random() - 0.5) * 60, x, vx: -dir * (60 + Math.random() * 260), vs: 200 + Math.random() * 300, t: 0, life: 0.16 + Math.random() * 0.2, r: 3, l: 20, c: i % 2 ? '#fff6c8' : '#ffb52e' });
+  }
+
   streaks(T) {
     const { g } = this;
     g.strokeStyle = 'rgba(255,255,255,.38)';
@@ -370,11 +521,12 @@ export class View {
   warnings(st, T) {
     const { g, track } = this;
     const { s, sim } = st;
+    const z = this.zoom;
     const on = Math.sin(T * 16) > -0.35;
     for (const o of track.obs) {
       if (o.s < s || o.s > s + 1300 || sim.hits.has(o)) continue;
       const d = o.s - s;
-      const x = VIEW_W / 2 + laneX(o.lane);
+      const x = VIEW_W / 2 + laneX(o.lane) * z;
       if (o.kind === 'ambulancia' && d > 260) {
         g.fillStyle = `rgba(255,40,40,${on ? 0.34 : 0.14})`;
         g.fillRect(x - LW / 2 + 4, this.h - this.carY * 1.3, LW - 8, this.carY * 1.3);
@@ -435,8 +587,9 @@ export class View {
     for (const p of this.parts) {
       p.s += p.vs * dt; p.x += p.vx * dt; p.vx *= 0.94; p.vs *= 0.94;
       const q = this.at(p.s, p.x);
-      g.globalAlpha = 1 - p.t / p.life;
+      g.globalAlpha = (1 - p.t / p.life) * (p.soft || 1);
       g.fillStyle = p.c;
+      if (p.l) { const e = this.at(p.s - p.l, p.x); g.strokeStyle = p.c; g.lineWidth = p.r; g.beginPath(); g.moveTo(q.x, q.y); g.lineTo(e.x, e.y); g.stroke(); continue; }
       g.beginPath(); g.arc(q.x, q.y, p.r, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
