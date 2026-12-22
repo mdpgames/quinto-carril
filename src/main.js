@@ -134,8 +134,8 @@ function start({ track, rival = null, live = null, steps = null, done, again, qu
   const gap = (rival || live) && h('span', { class: 'gap' });
   const hint = h('div', { class: 'hint' });
   const big = h('div', { class: 'count' });
-  const left = live ? iconBtn('salir', 'Salir', () => { closeDuel(); leave(); menu(); }) : steps ? iconBtn('saltear', 'Omitir', () => { save.tutorial = true; persist(); leave(); menu(); }) : iconBtn('pausa', 'Pausa', () => pause());
-  ui.replaceChildren(h('section', { class: 'hud' }, h('div', { class: 'hudtop' }, left, h('div', { class: 'way' }, h('div', { class: 'line' }, other, me), gap), time), hint, big));
+  const left = live ? iconBtn('salir', 'Salir', () => { closeDuel(); leave(); menu(); }) : steps && !save.tutorial ? null : iconBtn('pausa', 'Pausa', () => pause());
+  ui.replaceChildren(h('section', { class: 'hud' }, h('div', { class: `hudtop ${left ? '' : 'bare'}` }, left, h('div', { class: 'way' }, h('div', { class: 'line' }, other, me), gap), time), hint, big));
   const leave = () => { race?.stop(); race = null; over.replaceChildren(); };
   let shown = '';
   race = new Race(cv, {
@@ -176,7 +176,7 @@ function start({ track, rival = null, live = null, steps = null, done, again, qu
       btn('main', 'jugar', 'Seguir', () => { over.replaceChildren(); race.pause(false); }),
       h('div', { class: 'row' }, btn('side', 'repetir', 'Repetir', () => { leave(); again(); }), btn('side', 'inicio', 'Inicio', () => { leave(); quit(); })))));
   }
-  race.ask = live || steps ? null : pause;
+  race.ask = live || !left ? null : pause; // la primera vez el tutorial se corre entero
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) race?.ask?.(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') race?.ask?.(); });

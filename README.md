@@ -3,7 +3,7 @@
 Carreras tuning en vertical: esquivar el tránsito en 5 carriles, tomar curvas y correr contra otras personas o sus sombras.
 
 - Jugar: https://mdpgames.github.io/quinto-carril/
-- Local: `npm start` y abrir http://localhost:8123/
+- Local: `npm start` y abrir la dirección que muestra (http://localhost:8150/)
 - Pruebas: `npm test`
 
 Es una web estática, sin dependencias que instalar ni servidor propio.

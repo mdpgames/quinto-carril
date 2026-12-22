@@ -29,7 +29,6 @@ const P = {
   bot: '<rect x="4" y="8" width="16" height="11.500" rx="2.500"/><path d="M12 8V4M9 13v1.500M15 13v1.500"/><circle cx="12" cy="3.500" r="1.200"/>',
   sombra: '<path d="M8 21V10c0-4 1.200-7 4-7s4 3 4 7v11z" stroke-dasharray="3.500 2.500"/><path d="M9 11h6"/>',
   salir: '<path d="M10 4H4.500v16H10M9 12h11.500M16 7.500l4.500 4.500-4.500 4.500"/>',
-  saltear: '<path d="M4 5v14l9-7zM13 5v14l9-7z" fill="currentColor" stroke="none"/>',
   cerrar: '<path d="M5.500 5.500l13 13M18.500 5.500l-13 13"/>',
   mano: '<path d="M9 11.500V4.300a1.800 1.800 0 0 1 3.600 0v6l5.600 1.200c1.500.4 2.300 1.500 2.100 3l-.8 4.300A3 3 0 0 1 16.500 21h-4c-1.200 0-2.100-.5-2.800-1.400l-4.500-5.800c-1-1.400.8-3 2.200-1.900z" fill="#fff" stroke="#10131f"/>',
   reloj: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
