@@ -30,23 +30,27 @@ export class Race {
     const on = (el, ev, fn, o) => el.addEventListener(ev, fn, { signal: this.off.signal, ...o });
     const touches = new Map();
     const side = (x) => { const r = this.cv.getBoundingClientRect(); return x < r.left + r.width / 2 ? 0 : 1; };
+    // En la curva vale tocar cualquier lugar, también sobre los botones o fuera de la pista.
+    // Cuenta al apoyar el dedo, porque importa el instante exacto.
+    on(window, 'pointerdown', (e) => { if (this.sim.dial && !this.paused) { e.preventDefault(); this.press(side(e.clientX)); } }, { capture: true });
     on(this.cv, 'pointerdown', (e) => {
       e.preventDefault();
-      // En la curva el toque vale al apoyar el dedo, porque importa el instante exacto.
-      if (this.sim.dial) { this.press(side(e.clientX)); return; }
+      if (this.sim.dial) return;
       const t = { x: e.clientX, y: e.clientY, a: side(e.clientX), used: false };
       t.nx = t.x;
       // si el dedo ya se está moviendo, se espera a saber si es un deslizamiento
-      t.timer = setTimeout(() => { if (Math.abs(t.nx - t.x) < 6) this.tap(t); }, 85);
+      t.timer = setTimeout(() => { if (Math.abs(t.nx - t.x) < 6) this.tap(t); }, 140);
       touches.set(e.pointerId, t);
       try { this.cv.setPointerCapture(e.pointerId); } catch { /* puntero ya suelto */ }
     });
     on(this.cv, 'pointermove', (e) => {
       const t = touches.get(e.pointerId);
-      if (!t) return;
+      if (!t || this.sim.dial) return;
       const dx = e.clientX - t.x;
       t.nx = e.clientX;
-      // Deslizar: el primer carril sale a los 22 px; si el dedo sigue, cada 55 px sale otro.
+      // Deslizar mueve 1 carril y hay que levantar el dedo para mover otro.
+      // Con la opción "Deslizar sin soltar", cada 55 px más sale otro carril.
+      if (t.used && !save.opt.drag) return;
       if (Math.abs(dx) < (t.slid ? 55 : 22)) return;
       clearTimeout(t.timer);
       const a = dx > 0 ? 1 : 0;
@@ -66,7 +70,7 @@ export class Race {
     });
     on(window, 'resize', () => this.view.resize());
   }
-  tap(t) { if (!t.used) { t.used = true; this.press(t.a); } }
+  tap(t) { if (!t.used && !this.sim.dial) { t.used = true; this.press(t.a); } }
   press(a) {
     if (this.paused || this.count > 0 || this.sim.done) return;
     if (this.frozen) {
@@ -171,6 +175,8 @@ export class Race {
   }
 
   paint(dt) {
+    const dialing = !!this.sim.dial;
+    if (dialing !== this.dialing) { this.dialing = dialing; this.onDial?.(dialing); }
     const { sim, prev, ghost, net, view } = this;
     const t = Math.max(0, Math.min(1, this.acc * HZ));
     const s = prev.s + (sim.s - prev.s) * t;

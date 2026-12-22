@@ -1,7 +1,7 @@
 // Motor de la carrera. Determinista: misma pista + mismos toques = misma carrera en cualquier aparato.
 // Por eso acá solo se usan + - * / y comparaciones (Math.sin y compañía pueden variar entre navegadores).
 // Si cambia algo que afecte el resultado, subir RULES: invalida sombras y tiempos viejos.
-export const RULES = 1;
+export const RULES = 2;
 export const HZ = 60;
 export const LW = 88; // ancho de carril
 export const LANES = 5;
@@ -72,9 +72,10 @@ export function touches(o, s, x, pad = 0) {
 }
 
 export const speedAt = (track, s) => track.base * (0.94 + 0.14 * (s / track.len));
-export const dialStart = (track, c) => c.s - track.base * 2.2;
-export const DIAL = { green: 0.06, yellow: 0.17, grace: 14 };
-export const needle = (c, ticks) => (c.a0 + ticks / c.per) % 1;
+export const dialStart = (track, c) => c.s - track.base * 2.7;
+// grace: 0,7 s con la aguja quieta y sin aceptar toques, por si el dedo venía de cambiar de carril.
+export const DIAL = { green: 0.06, yellow: 0.17, grace: 42 };
+export const needle = (c, ticks) => (c.a0 + Math.max(0, ticks - DIAL.grace) / c.per) % 1;
 export function dialZone(c, ticks) {
   let e = needle(c, ticks) - c.g;
   if (e < 0) e = -e;

@@ -10,7 +10,7 @@ const fresh = () => ({
   car: { body: 0, color: 0, vinyl: 0, wing: 0, neon: 0 },
   owned: { body: [0], color: [0, 1, 2], vinyl: [0], wing: [0], neon: [0] },
   levels: {}, days: {}, recent: [], skill: 0.35, dailyPaid: '',
-  opt: { music: true, sound: true, vibrate: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches },
+  opt: { music: true, sound: true, vibrate: true, drag: false, calm: matchMedia('(prefers-reduced-motion: reduce)').matches },
 });
 function load() {
   const base = fresh();

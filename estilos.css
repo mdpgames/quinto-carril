@@ -152,6 +152,7 @@ h3 { font-size: 16px; font-weight: 500; color: var(--soft); }
 /* carrera */
 .hud { position: absolute; inset: 0; pointer-events: none; padding: max(10px, env(safe-area-inset-top)) 12px 0; }
 .hud button { pointer-events: auto; }
+.dialing .hud button { pointer-events: none; }
 .hudtop { display: flex; align-items: center; gap: 12px; padding: 5px 10px 5px 5px; border-radius: 16px; background: rgba(13, 16, 28, .72); }
 .hudtop.bare { min-height: 60px; padding-left: 14px; }
 .hudtop .round { box-shadow: none; }

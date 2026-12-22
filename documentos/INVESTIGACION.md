@@ -2,13 +2,18 @@
 
 Lo más nuevo va arriba. [V] verificado, [M] citado de memoria, sin verificar.
 
+## 22/12/2026 · Toques sin querer en la curva y deslizamiento (pedido de Lutte)
+
+- El círculo se abre apagado y con la aguja quieta durante 0,7 s; en ese tiempo los toques no cuentan. Lutte propuso entre 0,5 y 1 s. Después hay 2 segundos para tocar cualquier parte de la pantalla, también donde está Pausa. Regla ya registrada abajo: evitar eventos repentinos y dar más tiempo (Game Accessibility Guidelines; Gile, 2015).
+- Cada deslizamiento mueve 1 carril, hasta levantar el dedo. El comportamiento anterior queda en Opciones, "Deslizar sin soltar", apagado. **Decisión de Lutte.**
+
 ## 22/12/2026 · Diseño inicial
 
 **¿Cómo se agrega la curva sin sorprender a quien solo toca izquierda y derecha?**
 - La guía de accesibilidad pide evitar eventos repentinos e inesperados. Game Accessibility Guidelines, sin fecha en la página [V] https://gameaccessibilityguidelines.com/full-list/ → la curva se avisa tres veces: cartel al costado, flechas pintadas en el asfalto y dos pitidos. El tránsito desaparece antes de que se abra el círculo.
 - Un aviso en el centro de la pantalla obliga a repartir la atención entre la acción y el aviso. Leach, *Seeing Circles*, 2010 [V] https://gamedeveloper.com/design/seeing-circles → durante el círculo no hay nada que esquivar, y el círculo va cerca del auto.
-- Dar más tiempo para reaccionar. Gile, *Fixing QTE*, 2015 [V] https://gamedeveloper.com/design/fixing-qte → 2,2 segundos, casi dos vueltas de aguja.
-- No agregar un gesto nuevo: cualquier toque, en cualquier lugar, frena la aguja. Los toques del primer cuarto de segundo no cuentan, por si venían de un cambio de carril. **Decisión propia, sin fuente.**
+- Dar más tiempo para reaccionar. Gile, *Fixing QTE*, 2015 [V] https://gamedeveloper.com/design/fixing-qte → 2 segundos activos, más de una vuelta y media de aguja.
+- No agregar un gesto nuevo: cualquier toque, en cualquier lugar, frena la aguja. Los primeros toques no cuentan, por si venían de un cambio de carril. **Decisión propia, sin fuente.**
 - No depender solo del color (misma guía de accesibilidad [V]) → la zona verde es más ancha, tiene borde blanco y una estrella.
 
 **¿Cuántas opciones lleva el menú principal?**

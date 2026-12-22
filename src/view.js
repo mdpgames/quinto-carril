@@ -1,5 +1,5 @@
 // Dibujo de la carrera. La cámara va pegada al auto y gira con el camino, así la pista siempre sale hacia arriba.
-import { DIAL, HZ, KIND, LW, busBrakes, dialStart, exists, gapOf, laneX, taxiBlinks, xOf } from './sim.js';
+import { DIAL, HZ, KIND, LW, busBrakes, dialStart, exists, gapOf, laneX, needle, taxiBlinks, xOf } from './sim.js';
 import { STEP } from './tracks.js';
 import { CAR_SCALE, CH, CW, art, canvas, makeCar, sizeOf, sprite } from './cars.js';
 import { save } from './store.js';
@@ -367,10 +367,12 @@ export class View {
     ring(c.g - DIAL.yellow, c.g + DIAL.yellow, '#ffc824', 34);
     ring(c.g - DIAL.green - 0.008, c.g + DIAL.green + 0.008, '#fff', 44);
     ring(c.g - DIAL.green, c.g + DIAL.green, '#27c95a', 44);
+    // apagado hasta que acepta toques
+    if (!zone && ticks < DIAL.grace) ring(0, 1, 'rgba(12,15,28,.62)', 48);
     // la estrella marca el verde sin depender del color
     star(g, Math.cos(a(c.g)) * R, Math.sin(a(c.g)) * R, 15, '#fff');
     bend(g, c.ang > 0 ? 1 : -1, 92, '#fff');
-    const n = a(zone || sim.tick > from ? (c.a0 + ticks / c.per) % 1 : c.a0);
+    const n = a(needle(c, ticks));
     g.lineCap = 'round';
     for (const [w, col] of [[17, '#0c0f1c'], [9, '#fff']]) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(Math.cos(n) * 66, Math.sin(n) * 66); g.lineTo(Math.cos(n) * (R + 24), Math.sin(n) * (R + 24)); g.stroke(); }
     if (zone) { g.strokeStyle = { verde: '#27c95a', amarillo: '#ffc824', rojo: '#ff4a3f' }[zone]; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, R + 34 + after * 40, 0, 7); g.stroke(); }

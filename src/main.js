@@ -135,6 +135,7 @@ function start({ track, rival = null, live = null, steps = null, done, again, qu
   const hint = h('div', { class: 'hint' });
   const big = h('div', { class: 'count' });
   const left = live ? iconBtn('salir', 'Salir', () => { closeDuel(); leave(); menu(); }) : steps && !save.tutorial ? null : iconBtn('pausa', 'Pausa', () => pause());
+  ui.classList.remove('dialing');
   ui.replaceChildren(h('section', { class: 'hud' }, h('div', { class: `hudtop ${left ? '' : 'bare'}` }, left, h('div', { class: 'way' }, h('div', { class: 'line' }, other, me), gap), time), hint, big));
   const leave = () => { race?.stop(); race = null; over.replaceChildren(); };
   let shown = '';
@@ -157,6 +158,7 @@ function start({ track, rival = null, live = null, steps = null, done, again, qu
       hint.replaceChildren(h('div', { class: 'say' }, st.text), h('div', { class: `hand ${st.dir ? 'r' : 'l'} ${st.slide ? 'slide' : ''}`, html: icon('mano') }));
     },
     onTick: live?.tick,
+    onDial: (on) => ui.classList.toggle('dialing', on),
     onEnd: (r) => {
       r.dirty = race.dirty || debug.god || debug.auto || debug.green || debug.speed !== 1;
       r.rival = rival && { ...rival, ms: timeOf(track, rival.inputs)?.ms };
@@ -463,6 +465,7 @@ function options() {
     flip('music', 'musica', 'Música', () => music(save.opt.music ? 'menu' : null)),
     flip('sound', 'sonido', 'Sonido'),
     navigator.vibrate ? flip('vibrate', 'vibrar', 'Vibración') : null,
+    flip('drag', 'deslizar', 'Deslizar sin soltar'),
     flip('calm', 'calma', 'Menos movimiento'),
     btn('side wide', 'repetir', 'Repetir tutorial', tutorial),
     h('button', { class: 'probe', type: 'button', onclick: tests }, 'Pruebas'));
@@ -497,7 +500,7 @@ function tutorial() {
     steps: [
       { s: 1720, lane: 3, text: 'Tocar a la derecha' },
       { s: 2820, lane: 1, text: 'Tocar 2 veces a la izquierda' },
-      { s: 4200, lane: 3, text: 'Deslizar a la derecha', slide: true },
+      { s: 4200, lane: 3, text: 'Deslizar 2 veces a la derecha', slide: true },
       { dial: true },
       { s: 10900, lane: 2, text: 'Subir a la rampa' },
     ],

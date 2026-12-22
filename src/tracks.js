@@ -186,7 +186,7 @@ export function shape(track) {
 const A = ['autos', 'autos', 'turbos'];
 // Semillas elegidas porque un piloto perfecto las termina sin chocar, y el tiempo de ese piloto.
 const SALT = [0, 0, 0, 1, 0, 0, 0, 1, 3, 0, 0, 0];
-const PAR = [34374, 38461, 41977, 44358, 45274, 45673, 47853, 50085, 50155, 52693, 53931, 56216];
+const PAR = [34373, 38716, 42199, 43987, 45087, 46323, 47549, 50449, 50212, 52637, 54306, 56358];
 export const starsFor = (ms, par) => (ms <= par * 1.035 ? 3 : ms <= par * 1.1 ? 2 : 1);
 export const LEVELS = [
   { name: 'Avenida', biome: 'ciudad', base: 620, secs: 38, curves: 1, per: 100, intro: ['autos', 'turbos'], pool: A, isNew: 'auto' },

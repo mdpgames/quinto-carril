@@ -20,6 +20,9 @@ test('en el dial cualquier toque frena la aguja y no cambia de carril', () => {
   const lane = s.lane;
   for (let i = 0; i < 20; i++) s.step();
   s.step([0]);
+  assert.equal(s.dial.zone, null, 'en los primeros 0,7 s el toque no cuenta');
+  for (let i = 0; i < 30; i++) s.step();
+  s.step([0]);
   assert.equal(s.lane, lane);
   assert.ok(s.dial.zone);
 });
