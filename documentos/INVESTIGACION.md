@@ -2,6 +2,19 @@
 
 Lo más nuevo va arriba. [V] verificado, [M] citado de memoria, sin verificar.
 
+## 22/12/2026 · Sensación de velocidad, roces y lugar de la sombra (pedido de Lutte)
+
+**¿Por qué el centro de la pista parece más lento?**
+- La velocidad propia se juzga sobre todo por la cantidad de bordes que pasan por segundo. Larish y Flach, 1990 [V, resumen] https://corescholar.libraries.wright.edu/psychology/367 → juntas, parches y huellas en los 5 carriles, donde antes había asfalto liso.
+- Con menos contraste, el movimiento suele percibirse más lento. Thompson, 1982 [M]; repasado en Hassan, Thompson y Hammett, 2016 [V, resumen] https://pmc.ncbi.nlm.nih.gov/articles/PMC4915944 → las marcas son más visibles que el grano anterior, sin tapar autos ni monedas.
+- Los autos del tránsito se acercan a cerca de la mitad de la velocidad del suelo; al seguirlos con la vista, todo parece más lento. **Observación propia.** → líneas de aire por toda la pista, más largas cuanto más rápido. "Menos movimiento" las apaga.
+
+**¿Cuánto se puede rozar?**
+- En juegos de esquivar, la zona de choque suele ser menor que el dibujo, y los casi choques son parte de la gracia. PC Gamer, *How hitboxes work* [V el texto, M la fecha] https://www.pcgamer.com/how-hitboxes-work → 10 px menos de cada costado, hasta 36 en las esquinas y 40 en lo que ya quedó atrás. De frente, solo 10. **Las medidas son decisión propia.**
+- Medido con un piloto que toca tarde: 255 choques antes, 140 ahora, en las mismas 36 carreras. Las pistas no cambian.
+
+**La sombra parecía correr otra carrera.** El tránsito se ubica según la distancia de cada jugador. Ahora la sombra se dibuja donde queda igual respecto de los autos que la rodean; la diferencia de tiempo sigue siendo la real. Cuadros con la sombra encima de un auto: 624 antes, 58 ahora, de 16.652. **Decisión propia, sin fuente.**
+
 ## 22/12/2026 · Toques sin querer en la curva y deslizamiento (pedido de Lutte)
 
 - El círculo se abre apagado y con la aguja quieta durante 0,7 s; en ese tiempo los toques no cuentan. Lutte propuso entre 0,5 y 1 s. Después hay 2 segundos para tocar cualquier parte de la pantalla, también donde está Pausa. Regla ya registrada abajo: evitar eventos repentinos y dar más tiempo (Game Accessibility Guidelines; Gile, 2015).

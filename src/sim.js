@@ -1,7 +1,7 @@
 // Motor de la carrera. Determinista: misma pista + mismos toques = misma carrera en cualquier aparato.
 // Por eso acá solo se usan + - * / y comparaciones (Math.sin y compañía pueden variar entre navegadores).
 // Si cambia algo que afecte el resultado, subir RULES: invalida sombras y tiempos viejos.
-export const RULES = 2;
+export const RULES = 3;
 export const HZ = 60;
 export const LW = 88; // ancho de carril
 export const LANES = 5;
@@ -71,6 +71,42 @@ export function touches(o, s, x, pad = 0) {
   return dx < w && dx > -w;
 }
 
+// Choque real: más chico que el dibujo, para poder rozar. De frente casi no perdona;
+// de costado perdona más, y lo que ya quedó atrás del centro del auto, más todavía.
+// Las pistas y el piloto automático siguen usando touches(), que es más estricta.
+export const GRAZE = { side: 10, front: 10, corner: 26, back: 40 };
+export function crashes(o, s, x) {
+  if (!touches(o, s, x)) return false;
+  const d = o.s - s;
+  const K = KIND[o.kind];
+  let dx = x - xOf(o, d);
+  if (dx < 0) dx = -dx;
+  const w = (K.w + CAR.w) / 2 - GRAZE.side;
+  if (dx >= w) return false;
+  const g = gapOf(o, d);
+  const l = (K.l + CAR.l) / 2;
+  return g >= 0 ? g < l - GRAZE.front - GRAZE.corner * (dx / w) : -g < l - GRAZE.back;
+}
+
+// Dónde dibujar al rival. El tránsito se ubica según la distancia de cada jugador, así que el rival
+// tiene los mismos autos corridos de lugar. Se lo dibuja donde queda igual respecto de los que lo rodean.
+// Devuelve la proporción de la ventaja real que hay que mostrar (1 = tal cual). Solo afecta al dibujo.
+export function rivalScale(track, s, rs, rx) {
+  const lead = rs - s;
+  if (lead < 1 && lead > -1) return 0.55;
+  let sum = 0.55 * 0.02;
+  let all = 0.02;
+  const add = (f, far, side) => { const a = 1 + (far / 160) * (far / 160); const w = side / (a * a); sum += f * w; all += w; };
+  for (const o of near(track, rs)) {
+    if (KIND[o.kind].k > 1 || !exists(o, rs)) continue;
+    const there = gapOf(o, o.s - rs);
+    const dx = (rx - xOf(o, o.s - rs)) / LW;
+    add((gapOf(o, o.s - s) - there) / lead, there, 1 / (1 + dx * dx * 3));
+  }
+  add(1, track.len - rs, 4); // la meta está quieta: tiene que cruzarla en su momento
+  return sum / all;
+}
+
 export const speedAt = (track, s) => track.base * (0.94 + 0.14 * (s / track.len));
 export const dialStart = (track, c) => c.s - track.base * 2.7;
 // grace: 0,7 s con la aguja quieta y sin aceptar toques, por si el dedo venía de cambiar de carril.
@@ -113,7 +149,7 @@ export class Sim {
         const edge = gapOf(o, d) - (K.l + CAR.l) / 2;
         const dx = x - xOf(o, d);
         const w = (K.w + CAR.w) / 2;
-        if (edge > 0 && edge < (this.v / HZ) * 18 * (1 - K.k) && dx < w && dx > -w && K.k < 1) { this.close = this.tick + 22; break; }
+        if (edge > -GRAZE.front && edge < (this.v / HZ) * 18 * (1 - K.k) && dx < w && dx > -w && K.k < 1) { this.close = this.tick + 22; break; }
       }
     }
     this.lane = to;
@@ -165,7 +201,7 @@ export class Sim {
 
     if (!this.air) {
       for (const o of near(T, this.s)) {
-        if (this.hits.has(o) || !touches(o, this.s, this.x)) continue;
+        if (this.hits.has(o) || !(o.kind === 'rampa' ? touches : crashes)(o, this.s, this.x)) continue;
         if (o.kind === 'rampa') {
           const dx = this.x - laneX(o.lane);
           if (o.s > this.s && dx < 30 && dx > -30) {
@@ -178,7 +214,7 @@ export class Sim {
             break;
           }
         }
-        if (this.safe > this.tick) continue;
+        if (this.safe > this.tick || !crashes(o, this.s, this.x)) continue;
         if (o.kind === 'aceite') {
           this.hits.set(o, { tick: this.tick, x: this.x });
           this.push(0.6, 45);

@@ -1,5 +1,5 @@
 // Dibujo de la carrera. La cámara va pegada al auto y gira con el camino, así la pista siempre sale hacia arriba.
-import { DIAL, HZ, KIND, LW, busBrakes, dialStart, exists, gapOf, laneX, needle, taxiBlinks, xOf } from './sim.js';
+import { CAR, DIAL, GRAZE, HZ, KIND, LW, busBrakes, dialStart, exists, gapOf, laneX, needle, taxiBlinks, xOf } from './sim.js';
 import { STEP } from './tracks.js';
 import { CAR_SCALE, CH, CW, art, canvas, makeCar, sizeOf, sprite } from './cars.js';
 import { save } from './store.js';
@@ -89,6 +89,7 @@ export class View {
     const s1 = s + (this.h - this.carY) / this.zoom + 260;
     this.road(s0, s1, cam, R);
     this.marks(st, s0, s1);
+    if (!calm && !sim.done && sim.v > track.base * 0.3) this.wind(s, s0, s1, sim.v / track.base);
     this.decor(s0, s1);
     this.things(st, s0, s1);
     this.particles(dt);
@@ -127,6 +128,7 @@ export class View {
     g.fill();
     g.fillStyle = this.grain;
     g.fill();
+    this.wear(s0, s1);
     g.strokeStyle = look.edge;
     g.lineWidth = 4;
     g.beginPath();
@@ -140,8 +142,51 @@ export class View {
     g.stroke();
     g.globalAlpha = 1;
   }
+  // Juntas, parches y huellas en los 5 carriles: la velocidad se percibe por los bordes que pasan,
+  // y con el asfalto liso el centro de la pista parecía ir más lento.
+  wear(s0, s1) {
+    const { g } = this;
+    const dark = this.track.biome === 'noche';
+    for (let n = Math.floor(s0 / 180); n * 180 < s1; n++) for (let l = 0; l < 5; l++) {
+      const r = rand(n * 5 + l + 0.3);
+      if (r > 0.62) continue;
+      const len = 46 + r * 90;
+      this.put(n * 180 + rand(n * 7 + l) * 110, laneX(l), () => {
+        g.fillStyle = r < 0.3 ? `rgba(255,255,255,${dark ? 0.07 : 0.1})` : 'rgba(0,0,0,.15)';
+        g.fillRect(-LW / 2 + 9, -len / 2, LW - 18, len);
+      });
+    }
+    g.lineWidth = 9;
+    g.strokeStyle = 'rgba(0,0,0,.17)';
+    g.beginPath();
+    for (let n = Math.floor(s0 / 150); n * 150 < s1; n++) for (let l = 0; l < 5; l++) {
+      const a = n * 150 + rand(n * 11 + l) * 50;
+      for (const e of [-15, 15]) this.seg(a, a + 78, laneX(l) + e);
+    }
+    g.stroke();
+    for (const [off, w, c] of [[0, 5, 'rgba(0,0,0,.26)'], [5, 3, 'rgba(255,255,255,.13)']]) {
+      g.lineWidth = w;
+      g.strokeStyle = c;
+      g.beginPath();
+      for (let s = Math.floor(s0 / 270) * 270 + 65; s < s1; s += 270) { const p = this.at(s + off, -HALF + 10); const q = this.at(s + off, HALF - 10); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
+      g.stroke();
+    }
+  }
+  // Líneas de aire por toda la pista, debajo de los autos. Más largas y visibles cuanto más rápido.
+  wind(s, s0, s1, fast) {
+    const { g } = this;
+    const range = this.h * 1.2 + 500; // fijo, para que el zoom no las haga saltar
+    g.strokeStyle = `rgba(255,255,255,${Math.min(0.34, 0.2 * fast * fast)})`;
+    g.lineWidth = 3;
+    g.beginPath();
+    for (let i = 0; i < 12; i++) {
+      const p = (((rand(i + 80) * range - s * (0.7 + rand(i + 20) * 0.5) - s0) % range) + range) % range + s0 - 100;
+      this.seg(p, p + 90 * fast, (rand(i + 140) - 0.5) * (HALF * 2 - 40));
+    }
+    g.stroke();
+  }
   seg(a, b, x) {
-    for (let s = a, i = 0; s <= b + 0.1; s += (b - a) / 3, i++) { const p = this.at(s, x); this.g[i ? 'lineTo' : 'moveTo'](p.x, p.y); }
+    for (let s = a, i = 0; i < 4; s += (b - a) / 3, i++) { const p = this.at(s, x); this.g[i ? 'lineTo' : 'moveTo'](p.x, p.y); }
   }
 
   marks(st, s0, s1) {
@@ -243,7 +288,7 @@ export class View {
     const total = sim.air - sim.airFrom;
     const air = sim.air ? Math.sin(Math.PI * Math.min(1, (s - sim.airFrom) / total)) : 0;
     this.car(s, st.x, st.car, { alpha: blinkOut ? 0.45 : 1, air, tilt: st.tilt, fire: sim.mult > 1.1 && !sim.done, me: true });
-    if (st.boxes) this.put(s, st.x, () => { g.strokeStyle = '#ff0'; g.lineWidth = 2; g.strokeRect(-21, -44, 42, 88); });
+    if (st.boxes) this.put(s, st.x, () => { g.strokeStyle = '#ff0'; g.lineWidth = 2; g.strokeRect(-CAR.w / 2 + GRAZE.side, -CAR.l / 2 + GRAZE.front, CAR.w - GRAZE.side * 2, CAR.l - GRAZE.front - GRAZE.back); });
   }
 
   car(s, x, car, { alpha = 1, air = 0, tilt = 0, fire, me, tag }) {

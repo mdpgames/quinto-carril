@@ -1,5 +1,5 @@
 // Una carrera en curso: reloj de pasos fijos, toques, rivales y dibujo.
-import { DIAL, HZ, Replay, Sim, dialZone, packInputs, speedAt } from './sim.js';
+import { DIAL, HZ, Replay, Sim, dialZone, packInputs, rivalScale, speedAt } from './sim.js';
 import { View } from './view.js';
 import { buzz, engineAt, engineOff, engineOn, fx } from './audio.js';
 import { save } from './store.js';
@@ -185,8 +185,13 @@ export class Race {
     const skid = sim.mult < 0.7 && sim.multEnd > sim.tick ? Math.sin(sim.tick * 0.32) * 0.35 : 0;
     this.tilt += (slide * 0.24 + skid - this.tilt) * Math.min(1, dt * 18);
     const ghosts = [];
-    if (ghost) { const g = ghost.run.sim; this.rs = ghost.ps + (g.s - ghost.ps) * t; ghosts.push({ s: this.rs, x: ghost.px + (g.x - ghost.px) * t, car: ghost.car, alpha: 0.6, air: g.air ? 0.7 : 0, name: ghost.name }); }
-    if (net) { this.rs = (net.ps || 0) + (net.vs - (net.ps || 0)) * t; ghosts.push({ s: this.rs, x: net.vx, car: this.live.car, alpha: 0.85, air: net.air ? 0.7 : 0, name: this.live.name }); }
+    const spot = (rx) => {
+      const f = rivalScale(this.track, s, this.rs, rx);
+      this.scale = this.scale == null ? f : this.scale + (f - this.scale) * Math.min(1, dt * 9);
+      return s + (this.rs - s) * this.scale;
+    };
+    if (ghost) { const g = ghost.run.sim; this.rs = ghost.ps + (g.s - ghost.ps) * t; const gx = ghost.px + (g.x - ghost.px) * t; ghosts.push({ s: spot(gx), x: gx, car: ghost.car, alpha: g.safe > g.tick && Math.floor(g.tick / 5) % 2 ? 0.25 : 0.6, air: g.air ? 0.7 : 0, name: ghost.name }); }
+    if (net) { this.rs = (net.ps || 0) + (net.vs - (net.ps || 0)) * t; ghosts.push({ s: spot(net.vx), x: net.vx, car: this.live.car, alpha: 0.85, air: net.air ? 0.7 : 0, name: this.live.name }); }
     view.draw({ sim, s, x, tilt: this.tilt, ghosts, car: this.car, boxes: debug.boxes, alpha: t }, dt);
     engineAt(sim.v / this.track.base, sim.mult > 1.1);
     this.onHud?.({ s, rs: this.rs, len: this.track.len, ms: sim.done ? sim.ms : Math.max(0, ((sim.tick + t) * 1000) / HZ), gap: this.rs == null ? null : (s - this.rs) / speedAt(this.track, s), coins: sim.coins.size });
