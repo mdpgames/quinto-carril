@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Quinto Carril</title>
+<meta name="description" content="Carreras tuning en vertical: esquivar el tránsito, tomar curvas y correr contra otras personas.">
+<meta name="theme-color" content="#10131f">
+<meta property="og:title" content="Quinto Carril">
+<meta property="og:description" content="Carreras tuning: 12 niveles, carrera del día y duelos.">
+<meta property="og:image" content="https://mdpgames.github.io/quinto-carril/arte/compartir.jpg">
+<link rel="icon" href="arte/icono-192.png">
+<link rel="apple-touch-icon" href="arte/icono-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preload" href="fuentes/oswald-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="track" hidden></canvas>
+  <div id="ui"><div class="load"><img src="arte/logo.webp" alt="Quinto Carril"><div class="bar"><i id="loadbar"></i></div></div></div>
+  <div id="over"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+</main>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
