@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KIND, crashes, packInputs, unpackInputs, timeOf, Sim } from '../src/sim.js';
+import { HOT, KIND, chasing, crashes, packInputs, unpackInputs, timeOf, Sim } from '../src/sim.js';
 import { LEVELS, levelTrack, dayTrack, build, tutorialTrack } from '../src/tracks.js';
 import { drive } from '../src/bot.js';
 
@@ -35,4 +35,30 @@ test('se puede rozar un auto sin chocar, pero de frente se choca', () => {
   assert.equal(at(0, 38), false, 'costado');
   assert.equal(at(-60, 0), false, 'cola de un auto ya pasado');
   assert.equal(at(0, 20), true, 'encima');
+});
+
+test('el rebufo se enciende justo cuando esquivar da el impulso', () => {
+  let yes = 0;
+  let no = 0;
+  for (const n of [0, 5, 11]) {
+    const t = levelTrack(n);
+    const s = new Sim(t);
+    const plan = drive(t, 1, 1).inputs.slice();
+    while (!s.done && s.tick < 6000) {
+      if (s.tick % 3 === 0 && !s.dial && !s.close) {
+        // copia para probar un toque ahora, sin tocar la carrera
+        const probe = Object.assign(Object.create(Sim.prototype), s, { ev: [], close: 0 });
+        const c = chasing(s);
+        probe.act(s.lane ? 0 : 1);
+        const lit = !!c && c.ticks < HOT;
+        assert.equal(!!probe.close, lit, `nivel ${n + 1}, paso ${s.tick}`);
+        lit ? yes++ : no++;
+      }
+      const acts = [];
+      while (plan.length && plan[0][0] <= s.tick) acts.push(plan.shift()[1]);
+      s.step(acts);
+      s.ev.length = 0;
+    }
+  }
+  assert.ok(yes > 20 && no > 20, `${yes} ${no}`);
 });

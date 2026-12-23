@@ -107,6 +107,27 @@ export function rivalScale(track, s, rs, rx) {
   return sum / all;
 }
 
+// Vehículo que el jugador tiene adelante y cuántos pasos faltan para tocarlo. Solo para mostrarlo:
+// salir de su carril con HOT pasos o menos da el impulso (la misma cuenta que hace act()).
+export const HOT = 18;
+export function chasing(sim) {
+  if (sim.close || sim.dial || sim.done || sim.air > sim.s || sim.safe > sim.tick || sim.v < 60) return null;
+  const x = laneX(sim.lane);
+  let best = null;
+  for (const o of near(sim.track, sim.s)) {
+    const K = KIND[o.kind];
+    if (o.kind === 'aceite' || o.kind === 'rampa' || K.k >= 1 || sim.hits.has(o) || !exists(o, sim.s)) continue;
+    const d = o.s - sim.s;
+    const edge = gapOf(o, d) - (K.l + CAR.l) / 2;
+    const dx = x - xOf(o, d);
+    const w = (K.w + CAR.w) / 2;
+    if (edge <= -GRAZE.front || dx >= w || dx <= -w) continue;
+    const ticks = edge / ((sim.v / HZ) * (1 - K.k));
+    if (!best || ticks < best.ticks) best = { o, ticks, edge };
+  }
+  return best;
+}
+
 export const speedAt = (track, s) => track.base * (0.94 + 0.14 * (s / track.len));
 export const dialStart = (track, c) => c.s - track.base * 2.7;
 // grace: 0,7 s con la aguja quieta y sin aceptar toques, por si el dedo venía de cambiar de carril.

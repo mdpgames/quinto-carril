@@ -503,7 +503,8 @@ function tutorial() {
   start({
     track: tutorialTrack(),
     steps: [
-      { s: 1720, lane: 3, text: 'Tocar a la derecha' },
+      // se detiene pegado al auto: el primer toque ya da el impulso por esquivar justo
+      { s: 2015, lane: 3, text: 'Tocar a la derecha' },
       { s: 2820, lane: 1, text: 'Tocar 2 veces a la izquierda' },
       { s: 4200, lane: 3, text: 'Deslizar 2 veces a la derecha', slide: true },
       { dial: true },

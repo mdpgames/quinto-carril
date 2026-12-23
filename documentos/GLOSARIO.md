@@ -18,5 +18,6 @@ Voz pedida por Lutte: español neutro, de instrucciones. Los verbos van en infin
 | Retar | Compartir un enlace con la sombra propia |
 | Rampa | Camión con rampa: se sube para saltar |
 | Zona verde | Parte del círculo que toma la curva perfecta |
+| Rebufo | Aire detrás de un vehículo: encendido en celeste, esquivar da un impulso. No aparece escrito en el juego |
 | Deslizar sin soltar | Opción apagada: el dedo apoyado sigue cambiando de carril |
 | Pruebas | Pantalla de depuración, dentro de Opciones |

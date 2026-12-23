@@ -67,7 +67,9 @@ const FX = {
   },
   choque: () => { hiss({ t: 0.45, v: 0.5, f: 900, to: 120, type: 'lowpass' }); tone(150, { to: 40, t: 0.35, v: 0.3, type: 'sawtooth' }); },
   turbo: () => { hiss({ t: 0.6, v: 0.22, f: 500, to: 3200 }); tone(180, { to: 720, t: 0.4, v: 0.08, type: 'sawtooth' }); },
-  justo: () => { hiss({ t: 0.25, v: 0.16, f: 3000, to: 900 }); tone(660, { to: 1320, t: 0.14, v: 0.07, type: 'triangle' }); },
+  // carga sube durante los 0,37 s que tarda el impulso, y justo lo suelta
+  carga: () => { tone(330, { to: 990, t: 0.37, v: 0.08, type: 'triangle' }); hiss({ t: 0.37, v: 0.1, f: 900, to: 4200 }); },
+  justo: () => { hiss({ t: 0.6, v: 0.24, f: 4200, to: 700 }); tone(990, { to: 1980, t: 0.22, v: 0.1, type: 'triangle' }); tone(120, { to: 300, t: 0.35, v: 0.12, type: 'sawtooth' }); },
   aceite: () => tone(700, { to: 260, t: 0.45, v: 0.09, type: 'sine' }),
   salto: () => tone(260, { to: 900, t: 0.35, v: 0.1, type: 'triangle' }),
   aterriza: () => hiss({ t: 0.18, v: 0.3, f: 300, to: 90, type: 'lowpass' }),
@@ -114,14 +116,14 @@ export function engineOn() {
   w.start();
   engine = { o, o2, q, g, w, wq, wg, turbo: false };
 }
-export function engineAt(p, turbo) {
+export function engineAt(p, turbo, draft = 0) {
   if (!engine) return;
   // 4 marchas: el motor sube, cambia y vuelve a subir hasta la velocidad de crucero
   const at = [0, 0.3, 0.58, 0.85];
   const i = p < 0.3 ? 0 : p < 0.58 ? 1 : p < 0.85 ? 2 : 3;
   const f = 50 + i * 9 + ((p - at[i]) / 0.3) * 40 + (turbo ? 22 : 0);
-  engine.wg.gain.setTargetAtTime(Math.min(0.13, 0.055 * p * p) + (turbo ? 0.05 : 0), ctx.currentTime, 0.12);
-  engine.wq.frequency.setTargetAtTime(350 + p * p * 650 + (turbo ? 600 : 0), ctx.currentTime, 0.12);
+  engine.wg.gain.setTargetAtTime(Math.min(0.13, 0.055 * p * p) + (turbo ? 0.05 : 0) + draft * draft * 0.05, ctx.currentTime, 0.12);
+  engine.wq.frequency.setTargetAtTime(350 + p * p * 650 + (turbo ? 600 : 0) + draft * draft * 700, ctx.currentTime, 0.12);
   if (engine.turbo && !turbo) fx('suelta');
   engine.turbo = turbo;
   engine.o.frequency.setTargetAtTime(f, ctx.currentTime, 0.06);

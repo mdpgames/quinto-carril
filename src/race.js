@@ -1,5 +1,5 @@
 // Una carrera en curso: reloj de pasos fijos, toques, rivales y dibujo.
-import { DIAL, HZ, KIND, LW, Replay, Sim, crashes, dialZone, gapOf, near, packInputs, rivalScale, speedAt, touches, xOf } from './sim.js';
+import { DIAL, HOT, HZ, KIND, LW, Replay, Sim, chasing, crashes, dialZone, gapOf, near, packInputs, rivalScale, speedAt, touches, xOf } from './sim.js';
 import { View } from './view.js';
 import { buzz, engineAt, engineOff, engineOn, fx } from './audio.js';
 import { save } from './store.js';
@@ -41,7 +41,7 @@ export class Race {
       const t = { x: e.clientX, y: e.clientY, a: side(e.clientX), used: false };
       t.nx = t.x;
       // si el dedo ya se está moviendo, se espera a saber si es un deslizamiento
-      t.timer = setTimeout(() => { if (Math.abs(t.nx - t.x) < 6) this.tap(t); }, 140);
+      t.timer = setTimeout(() => { if (Math.abs(t.nx - t.x) < 6 && !this.frozen?.slide) this.tap(t); }, 140);
       touches.set(e.pointerId, t);
       try { this.cv.setPointerCapture(e.pointerId); } catch { /* puntero ya suelto */ }
     });
@@ -109,7 +109,7 @@ export class Race {
     this.paint(dt);
   }
   advance() {
-    const { sim } = this;
+    const { sim, view } = this;
     const acts = this.queue.splice(0);
     if (this.robot) { acts.length = 0; while (this.robot.length && this.robot[0][0] <= sim.tick) acts.push(this.robot.shift()[1]); }
     if (debug.green && sim.dial && !sim.dial.zone) { acts.length = 0; const t = sim.tick + 1 - sim.dial.from; if (t > DIAL.grace && dialZone(sim.dial.c, t) === 'verde') acts.push(1); }
@@ -117,7 +117,9 @@ export class Race {
     this.prev = { s: sim.s, x: sim.x };
     if (!sim.done) {
       for (const a of acts) this.inputs.push([sim.tick, a]);
+      const free = !sim.close;
       sim.step(acts);
+      if (free && sim.close) { view.grab(sim.s, this.prev.x, sim.x); fx('carga'); buzz(15); }
       this.events();
       this.passing();
       this.checkStep();
@@ -193,7 +195,7 @@ export class Race {
       if (e.t === 'choque') { view.shake = 1; view.kick('choque'); view.ring(sim.s + 40, sim.x, '#fff', 120); view.burst(sim.s + 40, sim.x, 'choque', 26); view.burst(sim.s + 45, sim.x, 'humo', 0); fx('choque'); buzz([60, 30, 60]); }
       else if (e.t === 'moneda') { view.burst(sim.s, sim.x, 'moneda', 7); this.run = sim.tick - (this.coinAt ?? -99) < 50 ? Math.min(7, this.run + 1) : 0; this.coinAt = sim.tick; fx('moneda', this.run); }
       else if (e.t === 'turbo') { view.burst(sim.s - 40, sim.x, 'turbo', 18); view.kick('turbo'); view.ring(sim.s, sim.x, '#ffcf33'); fx('turbo'); buzz(20); }
-      else if (e.t === 'justo') { view.pop('justo', sim.x); view.kick('turbo'); view.ring(sim.s, sim.x, '#5fe3ff', 100); view.burst(sim.s, sim.x, 'justo', 10); fx('justo'); }
+      else if (e.t === 'justo') { view.pop('justo', sim.x); view.kick('justo'); view.ring(sim.s, sim.x, '#5fe3ff', 190); view.burst(sim.s - 40, sim.x, 'justo', 22); fx('justo'); buzz(30); }
       else if (e.t === 'dial-abre') { fx('curva'); buzz(30); }
       else if (e.t === 'dial') { fx(e.zone); if (e.zone === 'verde') { view.burst(sim.s, sim.x, 'verde', 30); view.kick('turbo'); view.ring(sim.s, sim.x, '#27c95a', 220); } if (e.zone === 'rojo') { view.shake = 0.6; buzz(80); } }
       else if (e.t === 'aterriza') { view.shake = 0.6; view.kick('cae'); view.ring(sim.s, sim.x, '#e8eaf0', 110); view.burst(sim.s - 20, sim.x, 'humo', 10); fx('aterriza'); }
@@ -235,8 +237,12 @@ export class Race {
     if (ghost) { const g = ghost.run.sim; this.rs = ghost.ps + (g.s - ghost.ps) * t; const gx = ghost.px + (g.x - ghost.px) * t; ghosts.push({ s: spot(gx), x: gx, car: ghost.car, alpha: g.safe > g.tick && Math.floor(g.tick / 5) % 2 ? 0.25 : 0.6, air: g.air ? 0.7 : 0, name: ghost.name }); }
     if (net) { this.rs = (net.ps || 0) + (net.vs - (net.ps || 0)) * t; ghosts.push({ s: spot(net.vx), x: net.vx, car: this.live.car, alpha: 0.85, air: net.air ? 0.7 : 0, name: this.live.name }); }
     ghosts.forEach(apart);
-    view.draw({ sim, s, x, tilt: this.tilt, ghosts, car: this.car, boxes: debug.boxes, alpha: t }, dt);
-    engineAt(this.count > 0 ? (this.count < 3 ? 0.12 + 0.2 * (1 - (this.count % 1)) : 0.08) : sim.v / this.track.base, sim.mult > 1.1);
+    // Rebufo: crece al acercarse a un vehículo por detrás y queda encendido cuando esquivar da impulso.
+    const c = this.count > 0 ? null : chasing(sim);
+    const wake = c && c.ticks < 62 ? { x: xOf(c.o, c.o.s - s), top: s + gapOf(c.o, c.o.s - s) - KIND[c.o.kind].l / 2, w: Math.min(KIND[c.o.kind].w, 64), k: Math.min(1, (62 - c.ticks) / (62 - HOT)), hot: c.ticks < HOT } : null;
+    const load = sim.close ? 1 - Math.max(0, sim.close - sim.tick - t) / 22 : 0;
+    view.draw({ sim, s, x, wake, load, tilt: this.tilt, ghosts, car: this.car, boxes: debug.boxes, alpha: t }, dt);
+    engineAt(this.count > 0 ? (this.count < 3 ? 0.12 + 0.2 * (1 - (this.count % 1)) : 0.08) : sim.v / this.track.base, sim.mult > 1.1, wake ? wake.k : 0);
     this.onHud?.({ s, rs: this.rs, len: this.track.len, ms: sim.done ? sim.ms : Math.max(0, ((sim.tick + t) * 1000) / HZ), gap: this.rs == null ? null : (s - this.rs) / speedAt(this.track, s), coins: sim.coins.size });
   }
   pause(on) { if (this.live) return; this.paused = on; this.last = performance.now(); if (on) engineOff(); else engineOn(); }

@@ -2,6 +2,15 @@
 
 Lo más nuevo va arriba. [V] verificado, [M] citado de memoria, sin verificar.
 
+## 23/12/2026 · Que se entienda el impulso por esquivar justo, sin texto (pedido de Lutte)
+
+**¿Por qué no se entendía?** Salir de atrás de un vehículo a menos de 0,3 s del choque da 20 % más de velocidad, pero el impulso llega 0,37 s después del toque y antes de eso no se veía nada.
+- Cuanto más tarda la consecuencia, menos se la atribuye a la acción; el efecto crece entre 0 y 4 s. Shanks, Pearson y Dickinson, 1989, y Shanks y Dickinson, 1991 [V, resumen de búsqueda]; repasado en https://link.springer.com/article/10.3758/BF03197139 → el toque responde al instante: el aire salta al auto y una luz crece hasta que sale el impulso. La demora real es corta; se deduce del estudio, no lo prueba.
+- En Mario Kart Wii, 7 y 8, ir detrás de otro muestra líneas azules de aire alrededor del vehículo antes de dar velocidad [V, resumen de búsqueda, M la fecha] https://www.mariowiki.com/Slipstreaming → el aire detrás de un vehículo se ve tenue de lejos y se enciende en celeste en el instante exacto en que esquivar da el impulso.
+- Aprender haciendo (Hodent, ya citada en las reglas generales) → el primer toque del tutorial se detiene con el aire encendido: quien juega por primera vez ya recibe el impulso.
+
+**Decisión propia, sin fuente:** celeste para este impulso y naranja para el turbo y la curva verde, así cada velocidad extra muestra de dónde viene. El motor no cambia: mismos tiempos y récords.
+
 ## 22/12/2026 · Juice y sensación de velocidad, sin acelerar la carrera (pedido de Lutte)
 
 **¿Cuánto juice?** Con 3.018 jugadores, tanto nada como el exceso bajaron la experiencia, la motivación y el rendimiento frente a los niveles medio y alto. Kao, *The effects of juiciness in an action RPG*, 2020 [V, resumen] https://dblp.uni-trier.de/rec/journals/entcom/Kao20.html → cada efecto responde a algo que pasó y dura menos de medio segundo. Los más fuertes quedan para turbo, curva verde y choque.

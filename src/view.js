@@ -29,7 +29,7 @@ export class View {
     this.skids = [];
     this.pops = [];
     // juice: solo dibujo, nunca toca el motor
-    Object.assign(this, { roll: 0, rollV: 0, sq: 0, sqV: 0, lift: 0, punch: 0, heat: 0, flash: 0, trail: [], rings: [], rocks: new Map() });
+    Object.assign(this, { roll: 0, rollV: 0, sq: 0, sqV: 0, lift: 0, punch: 0, heat: 0, flash: 0, cool: 0, bolts: [], trail: [], rings: [], rocks: new Map() });
     const tile = art[`suelo/${track.biome}`];
     this.ground = tile?.naturalWidth ? this.g.createPattern(mirrorTile(tile), 'repeat') : null;
     this.grain = this.g.createPattern(grainTile(), 'repeat');
@@ -74,6 +74,9 @@ export class View {
     const fast = sim.v > track.base * 1.17 && !sim.done;
     const pace = sim.v / track.base;
     const boost = sim.mult > 1.1 && !sim.done ? 1 : 0;
+    // el impulso por esquivar es celeste en todo: rebufo, carga, fuego, estela y bordes
+    this.cool = boost ? +(sim.mult === 1.2) : sim.close ? 1 : this.heat < 0.05 ? 0 : this.cool;
+    if (st.load) this.sq += (-0.13 * st.load - this.sq) * Math.min(1, dt * 14);
     this.juice(dt, pace, boost, calm);
     // cuanto más rápido, más abierta la cámara y más adelante el auto
     this.zoom += ((calm ? 1 : 1.1 - 0.1 * Math.min(pace, 1.4) - boost * 0.05) - this.zoom) * Math.min(1, dt * (boost ? 7 : 3.5));
@@ -101,6 +104,9 @@ export class View {
     this.decor(s0, s1);
     this.ringsDraw(dt);
     if (!sim.air) this.ribbon(s, st.x, pace);
+    if (st.wake) this.wake(st, T);
+    this.boltsDraw(s, st.x, dt);
+    if (st.load) this.charge(st);
     this.things(st, s0, s1);
     this.particles(dt);
     this.lamps(s0, s1);
@@ -302,11 +308,11 @@ export class View {
     const blinkOut = sim.safe > sim.tick && Math.floor(sim.tick / 5) % 2;
     const total = sim.air - sim.airFrom;
     const air = sim.air ? Math.sin(Math.PI * Math.min(1, (s - sim.airFrom) / total)) : 0;
-    this.car(s, st.x, st.car, { alpha: blinkOut ? 0.45 : 1, air, tilt: st.tilt, fire: sim.mult > 1.1 && !sim.done, sq: this.sq, me: true });
+    this.car(s, st.x, st.car, { alpha: blinkOut ? 0.45 : 1, air, tilt: st.tilt, fire: sim.mult > 1.1 && !sim.done, cool: this.cool, sq: this.sq, me: true });
     if (st.boxes) this.put(s, st.x, () => { g.strokeStyle = '#ff0'; g.lineWidth = 2; g.strokeRect(-CAR.w / 2 + GRAZE.side, -CAR.l / 2 + GRAZE.front, CAR.w - GRAZE.side * 2, CAR.l - GRAZE.front - GRAZE.back); });
   }
 
-  car(s, x, car, { alpha = 1, air = 0, tilt = 0, fire, me, tag, sq = 0 }) {
+  car(s, x, car, { alpha = 1, air = 0, tilt = 0, fire, cool, me, tag, sq = 0 }) {
     const { g } = this;
     const body = makeCar(car);
     const w = CW * CAR_SCALE;
@@ -329,9 +335,10 @@ export class View {
       g.globalAlpha = alpha;
       g.scale(k * (1 - sq * 0.7), k * (1 + sq));
       if (fire) for (const e of [-10, 10]) {
-        const l = 34 + Math.random() * 34;
+        const l = (cool ? 48 : 34) + Math.random() * 34;
         const f = g.createLinearGradient(0, 46, 0, 50 + l);
-        f.addColorStop(0, '#fff7c2'); f.addColorStop(0.35, '#ffb020'); f.addColorStop(1, 'rgba(255,60,0,0)');
+        const [c0, c1, c2] = cool ? ['#fff', '#5fe3ff', 'rgba(0,120,255,0)'] : ['#fff7c2', '#ffb020', 'rgba(255,60,0,0)'];
+        f.addColorStop(0, c0); f.addColorStop(0.35, c1); f.addColorStop(1, c2);
         g.fillStyle = f;
         g.beginPath(); g.moveTo(e - 7, 47); g.quadraticCurveTo(e, 50 + l * 1.7, e + 7, 47); g.fill();
       }
@@ -391,6 +398,7 @@ export class View {
   kick(what, dir = 0) {
     if (what === 'carril') { this.rollV += dir * 0.3; this.sqV += 0.9; }
     else if (what === 'turbo') { this.sqV += 3; this.punch = -0.5; }
+    else if (what === 'justo') { this.sqV += 5; this.punch = -0.9; }
     else if (what === 'choque') { this.sqV -= 4; this.rollV += (Math.random() < 0.5 ? -1 : 1) * 0.8; this.punch = 1; this.flash = 1; }
     else if (what === 'cae') this.sqV -= 3.4;
     else if (what === 'largada') { this.sqV += 3.4; this.punch = 0.7; }
@@ -419,7 +427,7 @@ export class View {
     const long = 60 + 130 * pace * pace + this.heat * 130;
     while (trail.length && s - trail[0].s > long) trail.shift();
     if (trail.length < 2 || pace < 0.3) return;
-    const col = this.heat > 0.4 ? '255,150,40' : '255,52,44';
+    const col = this.heat > 0.4 ? (this.cool ? '95,227,255' : '255,150,40') : '255,52,44';
     g.lineWidth = 5 + this.heat * 3;
     for (let i = 1; i <= trail.length; i++) {
       const a = trail[i - 1];
@@ -429,6 +437,85 @@ export class View {
       for (const e of [-15, 15]) { const p = this.at(a.s - 44, a.x + e); const q = this.at(b.s - 44, b.x + e); g.moveTo(p.x, p.y); g.lineTo(q.x, q.y); }
       g.stroke();
     }
+  }
+  // Rebufo: el aire que deja el vehículo de adelante envuelve al auto. Tenue de lejos;
+  // celeste, lleno y parpadeando cuando cambiar de carril da el impulso.
+  wake({ s, x, wake }, T) {
+    const { g } = this;
+    const { k, hot, top, w } = wake;
+    const low = s - 130;
+    const pulse = hot ? 0.8 + 0.2 * Math.sin(T * 34) : 1;
+    const col = hot ? '95,227,255' : '225,244,255';
+    // angosto detrás del vehículo, se abre para rodear al auto propio y se cierra atrás
+    const bulge = (y) => { const q = (y - low) / (top - low); return lerp(lerp(16, w / 2, q), 45, Math.max(0, 1 - Math.abs(y - s) / 95)); };
+    const cx = (y) => lerp(x, wake.x, Math.max(0, (y - s) / (top - s)));
+    const spot = (y, e) => this.at(y, cx(y) + e * bulge(y));
+    g.save();
+    g.lineCap = 'round';
+    g.globalCompositeOperation = 'lighter';
+    if (hot) this.put(top + 6, wake.x, () => blink(g, 0, 0, 'rgba(95,227,255,1)', w * 1.5));
+    const n = 14;
+    g.beginPath();
+    for (const e of [-1, 1]) for (let i = 0; i <= n; i++) { const p = spot(lerp(low, top, e < 0 ? i / n : 1 - i / n), e); g[e < 0 && !i ? 'moveTo' : 'lineTo'](p.x, p.y); }
+    g.closePath();
+    const p0 = this.at(low, x);
+    const p1 = this.at(top, wake.x);
+    const f = g.createLinearGradient(p0.x, p0.y, p1.x, p1.y);
+    const force = (hot ? 0.75 : 0.22 * k * k) * pulse;
+    f.addColorStop(0, `rgba(${col},0)`);
+    f.addColorStop(0.45, `rgba(${col},${force * 0.75})`);
+    f.addColorStop(1, `rgba(${col},${force})`);
+    g.fillStyle = f;
+    g.fill();
+    // hilos de aire que corren hacia atrás por los costados
+    const long = hot ? 62 : 44;
+    for (let i = 0; i < 10; i++) {
+      const e = (i % 2 ? 1 : -1) * (0.72 + rand(i + 9) * 0.42);
+      const y = top - ((T * 2.8 + rand(i + 3)) % 1) * (top - low);
+      g.strokeStyle = `rgba(${hot ? '200,248,255' : col},${(hot ? 1 : 0.8 * k) * Math.min(1, (y - low) / 80)})`;
+      g.lineWidth = hot ? 6 : 3;
+      g.beginPath();
+      for (let j = 0; j < 5; j++) { const p = spot(Math.max(low, y - (j / 4) * long), e); g[j ? 'lineTo' : 'moveTo'](p.x, p.y); }
+      g.stroke();
+    }
+    g.restore();
+  }
+  // Al esquivar, el aire del rebufo salta al auto propio.
+  grab(s, from, to) {
+    const dir = to < from ? -1 : 1;
+    this.ring(s + 50, from, '#5fe3ff', 70);
+    for (let i = 0; i < 16; i++) this.bolts.push({ ds: 90 - rand(i + 1) * 170, dx: -dir * (50 + rand(i + 31) * 75), t: -rand(i + 61) * 0.12 });
+  }
+  boltsDraw(s, x, dt) {
+    const { g } = this;
+    this.bolts = this.bolts.filter((b) => (b.t += dt) < 0.25);
+    g.lineCap = 'round';
+    for (const b of this.bolts) {
+      if (b.t < 0) continue;
+      const q = b.t / 0.25;
+      const far = (1 - q) * (1 - q);
+      const near = Math.max(0, far - 0.3);
+      const p = this.at(s + b.ds * far, x + b.dx * far);
+      const r = this.at(s + b.ds * near, x + b.dx * near);
+      g.strokeStyle = '#a8f1ff';
+      g.lineWidth = 6;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(r.x, r.y); g.stroke();
+    }
+    g.lineCap = 'butt';
+  }
+  // Carga: la luz crece bajo el auto hasta que sale el impulso.
+  charge({ s, x, load }) {
+    const { g } = this;
+    this.put(s, x, () => {
+      g.scale(1, 1.55);
+      const r = 46 + load * 40;
+      const f = g.createRadialGradient(0, 0, 10, 0, 0, r);
+      f.addColorStop(0, `rgba(190,246,255,${0.5 + load * 0.5})`);
+      f.addColorStop(0.5, `rgba(95,227,255,${0.35 + load * 0.45})`);
+      f.addColorStop(1, 'rgba(95,227,255,0)');
+      g.fillStyle = f;
+      g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill();
+    });
   }
   // Postes pegados a la pista: lo cercano es lo que más comunica velocidad.
   lamps(s0, s1) {
@@ -472,8 +559,9 @@ export class View {
     const { g, heat } = this;
     if (heat > 0.02) for (const e of [0, 1]) {
       const f = g.createLinearGradient(e ? VIEW_W : 0, 0, e ? VIEW_W - 130 : 130, 0);
-      f.addColorStop(0, `rgba(255,150,40,${heat * 0.42})`);
-      f.addColorStop(1, 'rgba(255,150,40,0)');
+      const c = this.cool ? '95,227,255' : '255,150,40';
+      f.addColorStop(0, `rgba(${c},${heat * 0.42})`);
+      f.addColorStop(1, `rgba(${c},0)`);
       g.fillStyle = f;
       g.fillRect(e ? VIEW_W - 130 : 0, 0, 130, this.h);
     }
